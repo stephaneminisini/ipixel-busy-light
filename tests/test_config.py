@@ -12,6 +12,7 @@ COMMON_VARS = [
     "CALENDAR_PROVIDER",
     "PANEL_BLE_ADDRESS",
     "PANEL_BRIGHTNESS",
+    "PANEL_ROTATION",
     "TIMEZONE",
     "TIME_FORMAT",
     "POLL_INTERVAL_SECONDS",
@@ -34,6 +35,7 @@ def linux_env() -> dict[str, str]:
         "CALENDAR_PROVIDER": "reclaim",
         "PANEL_BLE_ADDRESS": "AA:BB:CC:DD:EE:FF",
         "PANEL_BRIGHTNESS": "60",
+        "PANEL_ROTATION": "180",
         "TIMEZONE": "America/New_York",
         "TIME_FORMAT": "12h",
         "POLL_INTERVAL_SECONDS": "60",
@@ -149,6 +151,7 @@ def test_invalid_values_reported_together(tmp_path: Path) -> None:
     env.update(
         {
             "PANEL_BRIGHTNESS": "abc",
+            "PANEL_ROTATION": "45",
             "PANEL_BLE_ADDRESS": "nope",
             "TIMEZONE": "Mars/Base",
             "BUSY_COLOR": "red",
@@ -162,6 +165,7 @@ def test_invalid_values_reported_together(tmp_path: Path) -> None:
     text = "\n".join(problems_of(env))
     for name in [
         "PANEL_BRIGHTNESS",
+        "PANEL_ROTATION",
         "PANEL_BLE_ADDRESS",
         "TIMEZONE",
         "BUSY_COLOR",
@@ -263,3 +267,17 @@ def test_log_file_rejected_on_linux(tmp_path: Path) -> None:
 
 def test_log_file_absent_on_linux_is_none() -> None:
     assert load_config(linux_env(), platform="linux").log_file is None
+
+
+@pytest.mark.parametrize("value", ["0", "90", "180", "270"])
+def test_rotation_accepted(value: str) -> None:
+    env = base_env()
+    env["PANEL_ROTATION"] = value
+    assert load_config(env).display.rotation == int(value)
+
+
+@pytest.mark.parametrize("value", ["45", "360", "-90", "+90", "090", "upside"])
+def test_rotation_rejects_near_misses(value: str) -> None:
+    env = base_env()
+    env["PANEL_ROTATION"] = value
+    assert any("PANEL_ROTATION" in p for p in problems_of(env))

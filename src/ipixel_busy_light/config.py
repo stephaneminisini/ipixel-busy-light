@@ -22,6 +22,7 @@ RGB = tuple[int, int, int]
 
 PROVIDERS = ("reclaim", "google")
 TIME_FORMATS = ("12h", "24h")
+ROTATIONS = ("0", "90", "180", "270")
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 MIN_POLL_SECONDS = 15
 _MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
@@ -52,6 +53,7 @@ class DisplayConfig:
     free_color: RGB
     time_format: str  # "12h" | "24h"
     timezone: ZoneInfo
+    rotation: int  # degrees the panel is turned clockwise: 0 | 90 | 180 | 270
 
 
 @dataclass(frozen=True)
@@ -243,6 +245,11 @@ def load_config(env: Mapping[str, str], platform: str = sys.platform) -> Config:
     provider = r.parse("CALENDAR_PROVIDER", _choice(PROVIDERS), "reclaim or google")
     address = r.parse("PANEL_BLE_ADDRESS", _matching(_MAC_RE), "a MAC address like AA:BB:...")
     brightness = r.parse("PANEL_BRIGHTNESS", _int_range(0, 100), "an integer from 0 to 100")
+    rotation = r.parse(
+        "PANEL_ROTATION",
+        lambda value: int(_choice(ROTATIONS)(value)),
+        "0, 90, 180 or 270 (degrees clockwise)",
+    )
     timezone = r.parse("TIMEZONE", _timezone, "an IANA time zone name")
     time_format = r.parse("TIME_FORMAT", _choice(TIME_FORMATS), "12h or 24h")
     poll = r.parse(
@@ -282,6 +289,7 @@ def load_config(env: Mapping[str, str], platform: str = sys.platform) -> Config:
         free_color=colors[2],  # type: ignore[arg-type]
         time_format=time_format,  # type: ignore[arg-type]
         timezone=timezone,  # type: ignore[arg-type]
+        rotation=rotation,  # type: ignore[arg-type]
     )
     return Config(
         provider=provider,  # type: ignore[arg-type]
