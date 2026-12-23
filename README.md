@@ -10,11 +10,12 @@ FREE from Reclaim.ai or Google Calendar.
 | **BUSY** (with "til 3:30") | a timed meeting with other people that you have not declined is happening now |
 | **FOCUS** | a focus-time block is happening now |
 | **FREE** | anything else |
+| *(blank)* | outside your active hours, or status unknown |
 
-The sign follows the scheduled times on your calendar. It updates the panel
-only when the status changes, turns the panel off when the service stops or
-the computer goes to sleep, and comes back when it starts or wakes. A blank
-panel means "status unknown".
+The sign follows the scheduled times on your calendar, during the active hours
+you set (for example 08:00-17:00, Mon-Fri). It updates the panel only when the
+status changes. On Linux it also turns the panel off when the service stops or
+the computer goes to sleep.
 
 Calendar source is either [Reclaim.ai](https://reclaim.ai) or Google Calendar.
 
@@ -28,21 +29,15 @@ Calendar source is either [Reclaim.ai](https://reclaim.ai) or Google Calendar.
   Tested with this [64x16 panel on Amazon](https://www.amazon.com/dp/B0FRN4ZBMS?tag=stephaneminis-20)
   (affiliate link). There is no size setting: the service reads the size the
   panel reports and lays the text out to fit.
-- A Linux computer with Bluetooth (BlueZ) in range of the panel. It must be on
-  for the sign to update.
+- A Linux or Windows 10/11 computer with Bluetooth in range of the panel. It
+  must be on for the sign to update. macOS is not supported yet.
 
 As an Amazon Associate I earn from qualifying purchases.
 
 ## Install
 
-```bash
-git clone https://github.com/stephaneminisini/ipixel-busy-light.git ~/dev/ipixel-busy-light
-cd ~/dev/ipixel-busy-light
-python3 -m venv .venv
-.venv/bin/pip install -e .            # Reclaim only
-.venv/bin/pip install -e ".[google]"  # with Google Calendar support
-cp .env.example .env && chmod 600 .env
-```
+- [Windows](docs/install-windows.md)
+- [Linux](docs/install-linux.md)
 
 ## Configure
 
@@ -50,11 +45,27 @@ Every setting lives in `.env`; there are no defaults. `.env.example` lists and
 explains each variable. If anything is missing or invalid the program stops
 and lists every problem.
 
-Find your panel's address (close the iPixel phone app first):
+Find your panel's address with `ipixel-busy-light scan` (close the iPixel
+phone app first); the install guides show the exact command.
 
-```bash
-bluetoothctl devices | grep LED_BLE
-```
+### Active hours
+
+The panel shows a status only during active hours and is blank otherwise.
+
+- `ACTIVE_HOURS`: local time in `TIMEZONE`, `HH:MM-HH:MM`, e.g. `08:00-17:00`.
+  The end may be `24:00`.
+- `ACTIVE_DAYS`: `Mon Tue Wed Thu Fri Sat Sun`, as a list and/or ranges, e.g.
+  `Mon-Fri` or `Mon,Wed,Fri`.
+- Always on: `ACTIVE_HOURS=00:00-24:00` and `ACTIVE_DAYS=Mon-Sun`.
+
+The panel changes at the next calendar check, so up to `POLL_INTERVAL_SECONDS`
+after the hour. If the computer sleeps or shuts down before the hours end, the
+panel keeps its last status until the app runs again.
+
+### Windows only
+
+- `LOG_FILE`: where the background app writes its log, e.g.
+  `${LOCALAPPDATA}/ipixel-busy-light/busy-light.log`. Leave it out on Linux.
 
 ### Reclaim.ai
 
@@ -79,7 +90,8 @@ Focus time is Reclaim's own Focus category.
 4. Sign in once per label (opens a browser):
 
    ```bash
-   .venv/bin/ipixel-busy-light google-login work
+   .venv/bin/ipixel-busy-light google-login work     # Linux
+   .venv\Scripts\ipixel-busy-light google-login work  # Windows
    ```
 
 A Google Workspace admin may block OAuth apps they have not approved.
@@ -87,38 +99,6 @@ A Google Workspace admin may block OAuth apps they have not approved.
 Focus time is Google's native Focus time event type, or any event whose title
 matches `GOOGLE_FOCUS_TITLE_PATTERN` (useful for focus blocks created by tools
 such as Reclaim).
-
-## Run
-
-```bash
-.venv/bin/ipixel-busy-light status   # print the current status, panel untouched
-.venv/bin/ipixel-busy-light run      # run in the foreground; Ctrl-C blanks the panel
-```
-
-### As a service
-
-```bash
-cp systemd/ipixel-busy-light.service ~/.config/systemd/user/
-# edit WorkingDirectory and ExecStart if you cloned somewhere else
-systemctl --user daemon-reload
-systemctl --user enable --now ipixel-busy-light
-journalctl --user -u ipixel-busy-light -f
-```
-
-To keep it running while you are logged out: `loginctl enable-linger $USER`.
-
-### Blanking before sleep
-
-Before the computer sleeps, the service turns the panel off. Linux waits at
-most `InhibitDelayMaxSec` (default 5 seconds) for that, and a Bluetooth update
-can take about as long. To give it more time:
-
-```bash
-sudo mkdir -p /etc/systemd/logind.conf.d
-printf '[Login]\nInhibitDelayMaxSec=15\n' | sudo tee /etc/systemd/logind.conf.d/ipixel-busy-light.conf
-sudo systemctl restart systemd-logind   # or reboot; restarting logind may end your desktop session
-```
-
 
 ## Troubleshooting
 
@@ -137,8 +117,8 @@ sudo systemctl restart systemd-logind   # or reboot; restarting logind may end y
 - Event titles are used only to recognise Google focus blocks and are never
   stored or logged. Attendees are reduced to "someone else is invited" and
   "I declined".
-- Logs (JSON lines on stderr, captured by the journal) contain only the status,
-  its end time, and error types.
+- Logs (JSON lines: the systemd journal on Linux, `LOG_FILE` on Windows)
+  contain only the status, its end time, and error types.
 - `scripts/check-publishable.sh` checks the repository for personal data before
   you publish a fork.
 

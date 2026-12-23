@@ -4,8 +4,10 @@ from typing import Any
 
 import pytest
 
-from ipixel_busy_light import sleep
-from ipixel_busy_light.sleep import SleepUnavailable, SleepWatcher
+pytest.importorskip("dbus_fast")  # Linux only
+
+from ipixel_busy_light import sleep  # noqa: E402
+from ipixel_busy_light.sleep import SleepUnavailable, SleepWatcher  # noqa: E402
 
 
 async def noop() -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -22,10 +23,13 @@ COMMON_VARS = [
     "FOCUS_COLOR",
     "FREE_COLOR",
     "LOG_LEVEL",
+    "ACTIVE_HOURS",
+    "ACTIVE_DAYS",
 ]
 
 
-def base_env() -> dict[str, str]:
+def linux_env() -> dict[str, str]:
+    """A complete, valid environment for Linux (no LOG_FILE)."""
     return {
         "CALENDAR_PROVIDER": "reclaim",
         "PANEL_BLE_ADDRESS": "AA:BB:CC:DD:EE:FF",
@@ -41,9 +45,19 @@ def base_env() -> dict[str, str]:
         "FOCUS_COLOR": "#8000FF",
         "FREE_COLOR": "#00C000",
         "LOG_LEVEL": "INFO",
+        "ACTIVE_HOURS": "08:00-17:00",
+        "ACTIVE_DAYS": "Mon-Fri",
         "RECLAIM_API_KEY": "test-key",
         "RECLAIM_CALENDAR_IDS": "111111,222222",
     }
+
+
+def base_env() -> dict[str, str]:
+    """A complete, valid environment for the platform the tests run on."""
+    env = linux_env()
+    if sys.platform == "win32":
+        env["LOG_FILE"] = "busy-light-test.log"
+    return env
 
 
 def google_env(tmp_path: Path) -> dict[str, str]:
@@ -67,6 +81,12 @@ def google_env(tmp_path: Path) -> dict[str, str]:
 def problems_of(env: dict[str, str]) -> list[str]:
     with pytest.raises(ConfigError) as exc:
         load_config(env)
+    return exc.value.problems
+
+
+def problems_of_platform(env: dict[str, str], platform: str) -> list[str]:
+    with pytest.raises(ConfigError) as exc:
+        load_config(env, platform=platform)
     return exc.value.problems
 
 
@@ -212,3 +232,34 @@ def test_text_outside_latin1_rejected(text: str) -> None:
     env = base_env()
     env["FREE_TEXT"] = text
     assert any("FREE_TEXT" in p for p in problems_of(env))
+
+
+def test_active_hours_loaded() -> None:
+    cfg = load_config(linux_env(), platform="linux")
+    assert (cfg.active_hours.start_minute, cfg.active_hours.end_minute) == (480, 1020)
+    assert cfg.active_hours.days == frozenset(range(5))
+
+
+def test_invalid_hours_and_days_reported_together() -> None:
+    env = base_env() | {"ACTIVE_HOURS": "17:00-08:00", "ACTIVE_DAYS": "Funday"}
+    text = "\n".join(problems_of(env))
+    assert "ACTIVE_HOURS" in text and "ACTIVE_DAYS" in text
+    assert "17:00-08:00" not in text and "Funday" not in text
+
+
+def test_log_file_required_on_windows() -> None:
+    assert any("LOG_FILE" in p for p in problems_of_platform(linux_env(), "win32"))
+
+
+def test_log_file_loaded_on_windows(tmp_path: Path) -> None:
+    cfg = load_config(linux_env() | {"LOG_FILE": str(tmp_path / "x.log")}, platform="win32")
+    assert cfg.log_file == tmp_path / "x.log"
+
+
+def test_log_file_rejected_on_linux(tmp_path: Path) -> None:
+    problems = problems_of_platform(linux_env() | {"LOG_FILE": str(tmp_path / "x.log")}, "linux")
+    assert any("LOG_FILE" in p and "Windows" in p for p in problems)
+
+
+def test_log_file_absent_on_linux_is_none() -> None:
+    assert load_config(linux_env(), platform="linux").log_file is None
