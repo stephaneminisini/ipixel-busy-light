@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import stat
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -173,6 +174,8 @@ def test_google_login_writes_token_with_private_permissions(tmp_path: Path) -> N
     path = google_login(cfg, "work", flow_factory=lambda client_file, scopes: FakeFlow())
     assert path == cfg.token_dir / "work.token.json"
     assert path.read_text() == '{"token": "t"}'
+    if sys.platform == "win32":
+        return  # POSIX modes do not exist; privacy comes from the user profile's ACLs
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(cfg.token_dir.stat().st_mode) == 0o700
 

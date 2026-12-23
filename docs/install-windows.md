@@ -63,6 +63,9 @@ Fill in every value:
 - `LOG_FILE`: remove the `#` in front of it. The example
   `${LOCALAPPDATA}/ipixel-busy-light/busy-light.log` works as is.
 - The calendar settings and active hours: see [Configure](../README.md#configure).
+  For Google Calendar, keep `GOOGLE_TOKEN_DIR` inside your user folder (for
+  example `${LOCALAPPDATA}/ipixel-busy-light/tokens`) so only you can read the
+  sign-in tokens.
 
 ## 5. Try it
 
