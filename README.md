@@ -103,6 +103,19 @@ journalctl --user -u ipixel-busy-light -f
 
 To keep it running while you are logged out: `loginctl enable-linger $USER`.
 
+### Blanking before sleep
+
+Before the computer sleeps, the service turns the panel off. Linux waits at
+most `InhibitDelayMaxSec` (default 5 seconds) for that, and a Bluetooth update
+can take about as long. To give it more time:
+
+```bash
+sudo mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nInhibitDelayMaxSec=15\n' | sudo tee /etc/systemd/logind.conf.d/ipixel-busy-light.conf
+sudo systemctl restart systemd-logind   # or reboot; restarting logind may end your desktop session
+```
+
+
 ## Troubleshooting
 
 - **Panel does not update:** the panel accepts one Bluetooth connection at a
