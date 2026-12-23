@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         for problem in exc.problems:
             print(f"  - {problem}", file=sys.stderr)
         return 2
-    configure_logging(cfg.log_level)
+    configure_logging(cfg.log_level, cfg.log_file)
 
     if args.command == "status":
         return asyncio.run(_status(cfg))
