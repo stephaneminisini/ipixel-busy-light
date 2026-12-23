@@ -214,3 +214,44 @@ async def test_tick_in_flight_during_suspend_does_not_relight(cfg: Config) -> No
     assert panel.calls == ["show", "blank"]
     await svc.on_resume()
     assert panel.calls == ["show", "blank", "show"]
+
+
+async def test_outage_after_busy_ended_blanks_panel(cfg: Config) -> None:
+    panel = FakePanel()
+    clock = Clock()
+    svc = StatusService(cfg, FakeProvider([meeting(-5, 30)], ProviderError("down")), panel, clock)
+    await svc.tick()
+    clock.now = NOW + timedelta(minutes=31)
+    await svc.tick()
+    await svc.tick()
+    assert panel.calls == ["show", "blank"]
+
+
+async def test_outage_before_busy_ends_keeps_display(cfg: Config) -> None:
+    panel = FakePanel()
+    clock = Clock()
+    svc = StatusService(cfg, FakeProvider([meeting(-5, 30)], ProviderError("down")), panel, clock)
+    await svc.tick()
+    clock.now = NOW + timedelta(minutes=10)
+    await svc.tick()
+    assert panel.calls == ["show"]
+
+
+async def test_outage_while_free_keeps_display(cfg: Config) -> None:
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider([], ProviderError("down")), panel)
+    await svc.tick()
+    await svc.tick()
+    assert panel.calls == ["show"]
+
+
+async def test_recovery_after_outage_blank_resends(cfg: Config) -> None:
+    panel = FakePanel()
+    clock = Clock()
+    provider = FakeProvider([meeting(-5, 30)], ProviderError("down"), [])
+    svc = StatusService(cfg, provider, panel, clock)
+    await svc.tick()
+    clock.now = NOW + timedelta(minutes=31)
+    await svc.tick()
+    await svc.tick()
+    assert panel.calls == ["show", "blank", "show"]

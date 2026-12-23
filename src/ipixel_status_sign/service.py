@@ -55,6 +55,7 @@ class StatusService:
             log.warning(
                 "calendar_unavailable", extra={"error": str(exc), "provider": self._cfg.provider}
             )
+            await self._blank_if_stale(now)
             return
         status = decide_status(events, now, self._cfg.busy_merge_gap)
         async with self._lock:
@@ -68,6 +69,13 @@ class StatusService:
                 return
             self._last_sent = status
             log.info("status_sent", extra={"kind": status.kind.value, "until": status.until})
+
+    async def _blank_if_stale(self, now: datetime) -> None:
+        """While the calendar is unreachable, a BUSY whose end has passed can no
+        longer be vouched for: blank the panel ("status unknown")."""
+        shown = self._last_sent
+        if shown is not None and shown.until is not None and shown.until <= now:
+            await self._blank("stale")
 
     async def run(self, stop: asyncio.Event) -> None:
         """Tick every poll interval until stop is set, then blank the panel."""

@@ -11,7 +11,8 @@ driven by your calendar:
 
 The sign follows the scheduled times on your calendar. It updates the panel
 only when the status changes, turns the panel off when the service stops or
-the computer goes to sleep, and comes back when it starts or wakes.
+the computer goes to sleep, and comes back when it starts or wakes. A blank
+panel means "status unknown".
 
 Calendar source is either [Reclaim.ai](https://reclaim.ai) or Google Calendar.
 
@@ -106,8 +107,9 @@ To keep it running while you are logged out: `loginctl enable-linger $USER`.
   time. Close the iPixel phone app. The service connects only while sending.
 - **Weak signal:** move the panel closer to the computer; sends take a few
   seconds even when the signal is good.
-- **Calendar errors:** the panel keeps its last status and the service retries
-  every poll. For Google, an expired sign-in says which `google-login` command
+- **Calendar errors:** the service retries every poll. The panel keeps its last
+  status, except that a BUSY whose end time has passed is turned off ("status
+  unknown") until the calendar can be read again. For Google, an expired sign-in says which `google-login` command
   to run.
 
 ## Privacy
