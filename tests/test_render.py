@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from ipixel_busy_light.config import DisplayConfig
-from ipixel_busy_light.render import format_until, render_status
+from ipixel_busy_light.render import _to_panel, format_until, render_status
 from ipixel_busy_light.status import Status, StatusKind
 
 LA = ZoneInfo("America/Los_Angeles")
@@ -151,3 +151,85 @@ def test_space_between_words_is_kept() -> None:
     first, last = inked.index(True), 63 - inked[::-1].index(True)
     gaps = [x for x in range(first, last) if not inked[x]]
     assert len(gaps) >= 6
+
+
+UNDO = {
+    0: None,
+    90: Image.Transpose.ROTATE_270,
+    180: Image.Transpose.ROTATE_180,
+    270: Image.Transpose.ROTATE_90,
+}
+
+
+def viewer(image_data: bytes, rotation: int) -> Image.Image:
+    """Open a rendered PNG and undo the panel turn, giving what a viewer sees."""
+    img = Image.open(io.BytesIO(image_data)).convert("RGB")
+    undo = UNDO[rotation]
+    return img if undo is None else img.transpose(undo)
+
+
+def ink_row_runs(img: Image.Image) -> int:
+    """Number of separate vertical runs of rows that contain ink."""
+    inked = [
+        any(img.getpixel((x, y)) != (0, 0, 0) for x in range(img.width)) for y in range(img.height)
+    ]
+    return sum(1 for y, on in enumerate(inked) if on and (y == 0 or not inked[y - 1]))
+
+
+def status_of(kind: StatusKind) -> Status:
+    until = datetime(2026, 12, 23, 20, 0, tzinfo=LA) if kind == StatusKind.BUSY else None
+    return Status(kind, until)
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_output_is_always_panel_size(rotation: int) -> None:
+    image = render_status(status_of(StatusKind.BUSY), display(rotation=rotation), 64, 16)
+    assert Image.open(io.BytesIO(image.data)).size == (64, 16)
+
+
+@pytest.mark.parametrize(("rotation", "corner"), [(90, (0, 15)), (180, (63, 15)), (270, (63, 0))])
+def test_to_panel_direction(rotation: int, corner: tuple[int, int]) -> None:
+    size = (16, 64) if rotation in (90, 270) else (64, 16)
+    marker = Image.new("1", size)
+    marker.putpixel((0, 0), 1)
+    turned = _to_panel(marker, rotation)
+    assert turned.size == (64, 16)
+    assert turned.getpixel(corner)
+
+
+def test_180_is_normal_layout_turned_upside_down() -> None:
+    status = status_of(StatusKind.BUSY)
+    normal = Image.open(io.BytesIO(render_status(status, display(rotation=0), 64, 16).data))
+    flipped = Image.open(io.BytesIO(render_status(status, display(rotation=180), 64, 16).data))
+    expected = normal.convert("RGB").transpose(Image.Transpose.ROTATE_180)
+    assert flipped.convert("RGB").tobytes() == expected.tobytes()
+
+
+@pytest.mark.parametrize("rotation", [90, 270])
+@pytest.mark.parametrize(
+    ("kind", "letters", "ink_height"),
+    [(StatusKind.BUSY, 4, 54), (StatusKind.FOCUS, 5, 64), (StatusKind.FREE, 4, 54)],
+)
+def test_stacked_letters_double_size(
+    rotation: int, kind: StatusKind, letters: int, ink_height: int
+) -> None:
+    img = viewer(render_status(status_of(kind), display(rotation=rotation), 64, 16).data, rotation)
+    assert img.size == (16, 64)
+    box = img.getbbox()
+    assert box is not None
+    left, top, right, bottom = box
+    assert ink_row_runs(img) == letters
+    assert bottom - top == ink_height
+    assert right - left <= 12 and left >= 2
+
+
+def test_stacked_mixed_case_renders() -> None:
+    cfg = display(rotation=90, busy_text="Busy")
+    img = viewer(render_status(status_of(StatusKind.BUSY), cfg, 64, 16).data, 90)
+    assert ink_row_runs(img) >= 4
+
+
+def test_stacked_long_text_is_clipped_not_raised() -> None:
+    cfg = display(rotation=270, free_text="IN A MEETING")
+    image = render_status(status_of(StatusKind.FREE), cfg, 64, 16)
+    assert Image.open(io.BytesIO(image.data)).size == (64, 16)
