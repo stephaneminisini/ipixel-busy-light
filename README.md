@@ -25,12 +25,14 @@ Calendar source is either [Reclaim.ai](https://reclaim.ai) or Google Calendar.
 
 ## Hardware
 
-- An iPixel Color BLE LED panel, controlled by the iPixel Color phone app
-  ([search on Amazon](https://www.amazon.com/s?k=iPixel+Color+LED+panel)).
-  Tested with a 64x16 panel. There is no size setting: the service reads the
-  size the panel reports and lays the text out to fit.
+- An iPixel Color BLE LED panel, controlled by the iPixel Color phone app.
+  Tested with this [64x16 panel on Amazon](https://www.amazon.com/dp/B0FRN4ZBMS?tag=stephaneminis-20)
+  (affiliate link). There is no size setting: the service reads the size the
+  panel reports and lays the text out to fit.
 - A Linux or Windows 10/11 computer with Bluetooth in range of the panel. It
   must be on for the sign to update. macOS is not supported yet.
+
+As an Amazon Associate I earn from qualifying purchases.
 
 ## Install
 
