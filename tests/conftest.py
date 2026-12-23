@@ -19,6 +19,7 @@ def cfg() -> Config:
         free_color=(0, 192, 0),
         time_format="12h",
         timezone=ZoneInfo("America/New_York"),
+        rotation=0,
     )
     return Config(
         provider="reclaim",

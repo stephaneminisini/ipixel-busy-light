@@ -117,13 +117,13 @@ Add a helper `viewer(image_data: bytes, rotation: int) -> Image.Image`. It opens
 ```python
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 def test_output_is_always_panel_size(rotation: int) -> None:
-    img = Image.open(io.BytesIO(render_status(Status(StatusKind.FREE), display(rotation=rotation), 64, 16).data))
+    img = Image.open(
+        io.BytesIO(render_status(Status(StatusKind.FREE), display(rotation=rotation), 64, 16).data)
+    )
     assert img.size == (64, 16)
 
 
-@pytest.mark.parametrize(
-    ("rotation", "corner"), [(90, (0, 15)), (180, (63, 15)), (270, (63, 0))]
-)
+@pytest.mark.parametrize(("rotation", "corner"), [(90, (0, 15)), (180, (63, 15)), (270, (63, 0))])
 def test_to_panel_direction(rotation: int, corner: tuple[int, int]) -> None:
     size = (16, 64) if rotation in (90, 270) else (64, 16)
     marker = Image.new("1", size)
@@ -134,11 +134,17 @@ def test_to_panel_direction(rotation: int, corner: tuple[int, int]) -> None:
 def test_180_is_normal_layout_turned_upside_down() -> None:
     normal = render_status(busy_status, display(rotation=0), 64, 16)
     flipped = render_status(busy_status, display(rotation=180), 64, 16)
-    assert Image.open(io.BytesIO(flipped.data)).tobytes() == Image.open(io.BytesIO(normal.data)).transpose(Image.Transpose.ROTATE_180).tobytes()
+    assert (
+        Image.open(io.BytesIO(flipped.data)).tobytes()
+        == Image.open(io.BytesIO(normal.data)).transpose(Image.Transpose.ROTATE_180).tobytes()
+    )
 
 
 @pytest.mark.parametrize("rotation", [90, 270])
-@pytest.mark.parametrize(("kind", "letters", "ink_height"), [(StatusKind.BUSY, 4, 54), (StatusKind.FOCUS, 5, 64), (StatusKind.FREE, 4, 54)])
+@pytest.mark.parametrize(
+    ("kind", "letters", "ink_height"),
+    [(StatusKind.BUSY, 4, 54), (StatusKind.FOCUS, 5, 64), (StatusKind.FREE, 4, 54)],
+)
 def test_stacked_letters_double_size(rotation, kind, letters, ink_height) -> None:
     # Status for BUSY carries an until time; it must not add a line.
     img = viewer(render_status(status_of(kind), display(rotation=rotation), 64, 16).data, rotation)
@@ -150,7 +156,12 @@ def test_stacked_letters_double_size(rotation, kind, letters, ink_height) -> Non
 
 
 def test_stacked_mixed_case_renders() -> None:
-    img = viewer(render_status(status_of(StatusKind.BUSY), display(rotation=90, busy_text="Busy"), 64, 16).data, 90)
+    img = viewer(
+        render_status(
+            status_of(StatusKind.BUSY), display(rotation=90, busy_text="Busy"), 64, 16
+        ).data,
+        90,
+    )
     assert ink_row_runs(img) >= 4
 
 

@@ -25,6 +25,7 @@ def display(**overrides: object) -> DisplayConfig:
         "free_color": GREEN,
         "time_format": "12h",
         "timezone": LA,
+        "rotation": 0,
     }
     values.update(overrides)
     return DisplayConfig(**values)  # type: ignore[arg-type]
