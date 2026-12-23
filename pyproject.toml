@@ -15,6 +15,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "dbus-fast>=2.0; sys_platform == 'linux'",
     "Pillow>=10",
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +24,10 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
 
 [project.scripts]
 ipixel-busy-light = "ipixel_busy_light.cli:main"
+
+[project.gui-scripts]
+# Windows: same program without a console window, for the Startup shortcut.
+ipixel-busy-light-bg = "ipixel_busy_light.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ipixel_busy_light"]

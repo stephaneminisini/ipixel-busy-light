@@ -1,4 +1,4 @@
-"""Command-line entry point: run, status, google-login."""
+"""Command-line entry point: run, status, scan, google-login."""
 
 from __future__ import annotations
 
@@ -9,15 +9,17 @@ import os
 import signal
 import sys
 from datetime import datetime, timezone
+from typing import Any, Callable
 
+from bleak.exc import BleakError
 from dotenv import load_dotenv
 
 from .config import Config, ConfigError, load_config
 from .logging_setup import configure_logging
 from .panel import IPixelPanel
 from .providers import CalendarProvider, ProviderError
+from .scan import find_panels
 from .service import FETCH_WINDOW, StatusService
-from .sleep import SleepUnavailable, SleepWatcher
 from .status import decide_status
 
 RECLAIM_HTTP_TIMEOUT_SECONDS = 30
@@ -62,14 +64,31 @@ async def _status(cfg: Config) -> int:
     return 0
 
 
+def _install_stop_handlers(
+    loop: asyncio.AbstractEventLoop,
+    stop: asyncio.Event,
+    register: Callable[..., Any] = signal.signal,
+) -> None:
+    """Set `stop` on SIGTERM/SIGINT. Windows event loops lack add_signal_handler,
+    so fall back to the signal module there (Ctrl+C in a console)."""
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:
+            register(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
+
+
 async def _run(cfg: Config) -> int:
     service = StatusService(
         cfg, make_provider(cfg), IPixelPanel(cfg.panel_address, cfg.panel_brightness), _now
     )
     stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
+    _install_stop_handlers(asyncio.get_running_loop(), stop)
+    if not sys.platform.startswith("linux"):
+        await service.run(stop)
+        return 0
+    from .sleep import SleepUnavailable, SleepWatcher  # Linux only (logind over D-Bus)
+
     watcher = SleepWatcher(service.on_suspend, service.on_resume)
     try:
         await watcher.start()
@@ -79,6 +98,25 @@ async def _run(cfg: Config) -> int:
         await service.run(stop)
     finally:
         await watcher.stop()
+    return 0
+
+
+async def _scan() -> int:
+    try:
+        panels = await find_panels()
+    except BleakError as exc:
+        print(f"error: Bluetooth scan failed: {exc}", file=sys.stderr)
+        return 1
+    if not panels:
+        print(
+            "No panel found. Check that Bluetooth is on, the panel is powered, and the "
+            "phone app is closed (the panel accepts one connection).",
+            file=sys.stderr,
+        )
+        return 1
+    for name, address in panels:
+        print(f"{name}  {address}")
+    print("Put the address in PANEL_BLE_ADDRESS in .env.")
     return 0
 
 
@@ -103,9 +141,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("run", help="run the busy light service")
     sub.add_parser("status", help="print the current status without touching the panel")
+    sub.add_parser("scan", help="find nearby panels and print their Bluetooth addresses")
     login = sub.add_parser("google-login", help="authorise one Google account")
     login.add_argument("account", help="account label from GOOGLE_CALENDARS")
     args = parser.parse_args(argv)
+    if args.command == "scan":  # runs before setup, so it needs no .env
+        return asyncio.run(_scan())
 
     load_dotenv(os.path.join(os.getcwd(), ".env"))
     try:
