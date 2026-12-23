@@ -1,0 +1,23 @@
+# systemd user unit for ipixel-busy-light.
+# Install: copy to ~/.config/systemd/user/, adjust WorkingDirectory and
+# ExecStart to where you cloned the repo, then:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now ipixel-busy-light
+# The service reads .env from WorkingDirectory.
+
+[Unit]
+Description=iPixel calendar busy light
+After=bluetooth.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/ipixel-busy-light
+ExecStart=%h/dev/ipixel-busy-light/.venv/bin/ipixel-busy-light run
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
