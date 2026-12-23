@@ -13,6 +13,8 @@ from .config import RGB, DisplayConfig
 from .status import Status, StatusKind
 
 _FONT = ImageFont.load_default_imagefont()
+LETTER_GAP = 1
+SPACE_WIDTH = 3
 
 
 @dataclass(frozen=True)
@@ -28,11 +30,28 @@ def format_until(until: datetime, tz: ZoneInfo, time_format: str) -> str:
     return f"til {hour}:{local.minute:02d}"
 
 
+def _glyph(char: str, line_height: int) -> Image.Image:
+    """Draw one character at full line height, cropped to its inked columns."""
+    left, _, right, _ = _FONT.getbbox(char)
+    canvas = Image.new("1", (max(right - left, 1), line_height))
+    ImageDraw.Draw(canvas).text((-left, 0), char, font=_FONT, fill=1)
+    ink = canvas.getbbox()
+    if ink is None:
+        return Image.new("1", (SPACE_WIDTH, line_height))
+    return canvas.crop((ink[0], 0, ink[2], line_height))
+
+
 def _text_mask(text: str) -> Image.Image:
-    """Return a 1-bit image cropped to the ink of text."""
-    left, top, right, bottom = _FONT.getbbox(text)
-    canvas = Image.new("1", (max(right - left, 1), max(bottom - top, 1)))
-    ImageDraw.Draw(canvas).text((-left, -top), text, font=_FONT, fill=1)
+    """Return a 1-bit image of text with LETTER_GAP blank columns between letters,
+    cropped to its ink."""
+    line_height = _FONT.getbbox("Ag")[3]
+    glyphs = [_glyph(char, line_height) for char in text] or [Image.new("1", (1, 1))]
+    width = sum(g.width for g in glyphs) + LETTER_GAP * (len(glyphs) - 1)
+    canvas = Image.new("1", (max(width, 1), line_height))
+    x = 0
+    for glyph in glyphs:
+        canvas.paste(glyph, (x, 0))
+        x += glyph.width + LETTER_GAP
     ink = canvas.getbbox()
     return canvas.crop(ink) if ink else canvas
 

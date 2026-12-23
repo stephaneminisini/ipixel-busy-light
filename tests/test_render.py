@@ -125,3 +125,28 @@ def test_text_wider_than_panel_is_clipped_not_raised() -> None:
     cfg = display(free_text="AVAILABLE FOR A CHAT NOW")
     img = Image.open(io.BytesIO(render_status(Status(StatusKind.FREE, None), cfg, 64, 16).data))
     assert img.size == (64, 16)
+
+
+def ink_column_runs(image_data: bytes) -> int:
+    """Number of separate horizontal runs of columns that contain ink."""
+    rgb = Image.open(io.BytesIO(image_data)).convert("RGB")
+    inked = [
+        any(rgb.getpixel((x, y)) != (0, 0, 0) for y in range(rgb.height)) for x in range(rgb.width)
+    ]
+    return sum(1 for x, on in enumerate(inked) if on and (x == 0 or not inked[x - 1]))
+
+
+@pytest.mark.parametrize(("text", "letters"), [("FREE", 4), ("FOCUS", 5), ("BUSY", 4)])
+def test_letters_are_separated_by_blank_columns(text: str, letters: int) -> None:
+    status = Status(StatusKind.FREE, None)
+    image = render_status(status, display(free_text=text), 64, 16)
+    assert ink_column_runs(image.data) == letters
+
+
+def test_space_between_words_is_kept() -> None:
+    image = render_status(Status(StatusKind.FREE, None), display(free_text="A B"), 64, 16)
+    rgb = Image.open(io.BytesIO(image.data)).convert("RGB")
+    inked = [any(rgb.getpixel((x, y)) != (0, 0, 0) for y in range(16)) for x in range(64)]
+    first, last = inked.index(True), 63 - inked[::-1].index(True)
+    gaps = [x for x in range(first, last) if not inked[x]]
+    assert len(gaps) >= 6
