@@ -7,12 +7,15 @@ collected and reported together in a single ConfigError.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+import sys
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Callable, TypeVar
+from typing import TypeVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from .hours import ActiveHours, parse_days, parse_hours
 
 T = TypeVar("T")
 RGB = tuple[int, int, int]
@@ -81,6 +84,8 @@ class Config:
     poll_interval_seconds: int
     busy_merge_gap: timedelta
     log_level: str
+    active_hours: ActiveHours
+    log_file: Path | None  # Windows only; None elsewhere (logs go to stderr)
     display: DisplayConfig
     reclaim: ReclaimConfig | None
     google: GoogleConfig | None
@@ -213,11 +218,21 @@ def _load_google(r: _Reader) -> GoogleConfig | None:
     return GoogleConfig(client, token_dir, calendars, pattern)
 
 
-def load_config(env: Mapping[str, str]) -> Config:
+def _load_log_file(r: _Reader, env: Mapping[str, str], platform: str) -> Path | None:
+    if platform == "win32":
+        return r.parse("LOG_FILE", lambda v: Path(v).expanduser(), "a file path")
+    if (env.get("LOG_FILE") or "").strip():
+        r.problems.append("LOG_FILE is only used on Windows; remove it (logs go to stderr)")
+    return None
+
+
+def load_config(env: Mapping[str, str], platform: str = sys.platform) -> Config:
     """Build a Config from environment variables.
 
     Args:
         env: Mapping of variable names to values, typically os.environ.
+        platform: The OS, as in sys.platform; injectable for tests. LOG_FILE is
+            required on "win32" and rejected elsewhere.
 
     Returns:
         The validated configuration.
@@ -252,6 +267,11 @@ def load_config(env: Mapping[str, str]) -> Config:
         for name in ("BUSY_COLOR", "FOCUS_COLOR", "FREE_COLOR")
     ]
     log_level = r.parse("LOG_LEVEL", _choice(LOG_LEVELS), "DEBUG, INFO, WARNING or ERROR")
+    hours = r.parse(
+        "ACTIVE_HOURS", parse_hours, "HH:MM-HH:MM with start before end, e.g. 08:00-17:00"
+    )
+    days = r.parse("ACTIVE_DAYS", parse_days, "day names or ranges, e.g. Mon-Fri or Mon,Wed,Fri")
+    log_file = _load_log_file(r, env, platform)
 
     reclaim = _load_reclaim(r) if provider == "reclaim" else None
     google = _load_google(r) if provider == "google" else None
@@ -278,6 +298,8 @@ def load_config(env: Mapping[str, str]) -> Config:
         poll_interval_seconds=poll,  # type: ignore[arg-type]
         busy_merge_gap=timedelta(minutes=gap),  # type: ignore[arg-type]
         log_level=log_level,  # type: ignore[arg-type]
+        active_hours=ActiveHours(hours[0], hours[1], days),  # type: ignore[index,arg-type]
+        log_file=log_file,
         display=display,
         reclaim=reclaim,
         google=google,

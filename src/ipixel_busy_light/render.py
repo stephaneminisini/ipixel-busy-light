@@ -96,7 +96,7 @@ def _stacked_glyphs(text: str) -> list[Image.Image]:
     top, bottom = min(box[1] for box in inked), max(box[3] for box in inked)
     return [
         g.crop((0, top, g.width, bottom)) if box else Image.new("1", (1, SPACE_WIDTH))
-        for g, box in zip(glyphs, boxes)
+        for g, box in zip(glyphs, boxes, strict=True)
     ]
 
 
