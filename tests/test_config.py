@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -27,7 +28,8 @@ COMMON_VARS = [
 ]
 
 
-def base_env() -> dict[str, str]:
+def linux_env() -> dict[str, str]:
+    """A complete, valid environment for Linux (no LOG_FILE)."""
     return {
         "CALENDAR_PROVIDER": "reclaim",
         "PANEL_BLE_ADDRESS": "AA:BB:CC:DD:EE:FF",
@@ -48,6 +50,14 @@ def base_env() -> dict[str, str]:
         "RECLAIM_API_KEY": "test-key",
         "RECLAIM_CALENDAR_IDS": "111111,222222",
     }
+
+
+def base_env() -> dict[str, str]:
+    """A complete, valid environment for the platform the tests run on."""
+    env = linux_env()
+    if sys.platform == "win32":
+        env["LOG_FILE"] = "busy-light-test.log"
+    return env
 
 
 def google_env(tmp_path: Path) -> dict[str, str]:
@@ -225,7 +235,7 @@ def test_text_outside_latin1_rejected(text: str) -> None:
 
 
 def test_active_hours_loaded() -> None:
-    cfg = load_config(base_env(), platform="linux")
+    cfg = load_config(linux_env(), platform="linux")
     assert (cfg.active_hours.start_minute, cfg.active_hours.end_minute) == (480, 1020)
     assert cfg.active_hours.days == frozenset(range(5))
 
@@ -238,18 +248,18 @@ def test_invalid_hours_and_days_reported_together() -> None:
 
 
 def test_log_file_required_on_windows() -> None:
-    assert any("LOG_FILE" in p for p in problems_of_platform(base_env(), "win32"))
+    assert any("LOG_FILE" in p for p in problems_of_platform(linux_env(), "win32"))
 
 
 def test_log_file_loaded_on_windows(tmp_path: Path) -> None:
-    cfg = load_config(base_env() | {"LOG_FILE": str(tmp_path / "x.log")}, platform="win32")
+    cfg = load_config(linux_env() | {"LOG_FILE": str(tmp_path / "x.log")}, platform="win32")
     assert cfg.log_file == tmp_path / "x.log"
 
 
 def test_log_file_rejected_on_linux(tmp_path: Path) -> None:
-    problems = problems_of_platform(base_env() | {"LOG_FILE": str(tmp_path / "x.log")}, "linux")
+    problems = problems_of_platform(linux_env() | {"LOG_FILE": str(tmp_path / "x.log")}, "linux")
     assert any("LOG_FILE" in p and "Windows" in p for p in problems)
 
 
 def test_log_file_absent_on_linux_is_none() -> None:
-    assert load_config(base_env(), platform="linux").log_file is None
+    assert load_config(linux_env(), platform="linux").log_file is None
