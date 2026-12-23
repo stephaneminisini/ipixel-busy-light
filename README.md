@@ -1,5 +1,7 @@
 # ipixel-busy-light
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/stephaneminisini)
+
 Turn an iPixel Color LED panel into a calendar-driven busy light: BUSY / FOCUS /
 FREE from Reclaim.ai or Google Calendar.
 
@@ -147,6 +149,10 @@ sudo systemctl restart systemd-logind   # or reboot; restarting logind may end y
 ```
 
 Design and plan: [docs/design](docs/design), [docs/plans](docs/plans).
+
+## Support
+
+If this project is useful to you, you can [buy me a coffee](https://buymeacoffee.com/stephaneminisini).
 
 ## Credits
 
