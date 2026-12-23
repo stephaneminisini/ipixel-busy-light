@@ -1,6 +1,141 @@
 # ipixel-status-sign
 
-Show your calendar availability (BUSY / FOCUS / FREE) on an iPixel Color
-Bluetooth LED panel, driven by Reclaim.ai or Google Calendar.
+Turn an iPixel Color Bluetooth LED panel into an automatic availability sign
+driven by your calendar:
 
-Work in progress.
+| Status | Shown when |
+|---|---|
+| **BUSY** (with "til 3:30") | a timed meeting with other people that you have not declined is happening now |
+| **FOCUS** | a focus-time block is happening now |
+| **FREE** | anything else |
+
+The sign follows the scheduled times on your calendar. It updates the panel
+only when the status changes, turns the panel off when the service stops or
+the computer goes to sleep, and comes back when it starts or wakes.
+
+Calendar source is either [Reclaim.ai](https://reclaim.ai) or Google Calendar.
+
+> Unofficial project, not affiliated with iPixel Color or Reclaim.ai. Panel
+> control uses the unofficial [pypixelcolor](https://github.com/lucagoc/pypixelcolor)
+> library.
+
+## Hardware
+
+- An iPixel Color BLE LED panel (tested: 64x16). Other sizes should work; the
+  layout adapts to the size the panel reports.
+- A Linux computer with Bluetooth (BlueZ) in range of the panel. It must be on
+  for the sign to update.
+
+## Install
+
+```bash
+git clone <this repo> ~/dev/ipixel-status-sign
+cd ~/dev/ipixel-status-sign
+python3 -m venv .venv
+.venv/bin/pip install -e .            # Reclaim only
+.venv/bin/pip install -e ".[google]"  # with Google Calendar support
+cp .env.example .env && chmod 600 .env
+```
+
+## Configure
+
+Every setting lives in `.env`; there are no defaults. `.env.example` lists and
+explains each variable. If anything is missing or invalid the program stops
+and lists every problem.
+
+Find your panel's address (close the iPixel phone app first):
+
+```bash
+bluetoothctl devices | grep LED_BLE
+```
+
+### Reclaim.ai
+
+1. In Reclaim, create an API key in the developer settings.
+2. Put it in `RECLAIM_API_KEY` and set `CALENDAR_PROVIDER=reclaim`.
+3. Set `RECLAIM_CALENDAR_IDS` to the Reclaim IDs of the calendars to read.
+   See [docs/providers.md](docs/providers.md) for how to find them.
+
+Reclaim's API is not officially documented; see `docs/providers.md` for what
+this project relies on.
+
+Focus time is Reclaim's own Focus category.
+
+### Google Calendar
+
+1. In your own Google Cloud project, enable the Google Calendar API and create
+   an OAuth client of type **Desktop app**. Download its JSON.
+2. Set `CALENDAR_PROVIDER=google`, `GOOGLE_OAUTH_CLIENT_FILE` (path to the JSON)
+   and `GOOGLE_TOKEN_DIR` (a directory outside the repo).
+3. Set `GOOGLE_CALENDARS` to `label:calendar_id` pairs, one label per Google
+   account, e.g. `work:primary,side:primary`.
+4. Sign in once per label (opens a browser):
+
+   ```bash
+   .venv/bin/ipixel-status-sign google-login work
+   ```
+
+A Google Workspace admin may block OAuth apps they have not approved.
+
+Focus time is Google's native Focus time event type, or any event whose title
+matches `GOOGLE_FOCUS_TITLE_PATTERN` (useful for focus blocks created by tools
+such as Reclaim).
+
+## Run
+
+```bash
+.venv/bin/ipixel-status-sign status   # print the current status, panel untouched
+.venv/bin/ipixel-status-sign run      # run in the foreground; Ctrl-C blanks the panel
+```
+
+### As a service
+
+```bash
+cp systemd/ipixel-status-sign.service ~/.config/systemd/user/
+# edit WorkingDirectory and ExecStart if you cloned somewhere else
+systemctl --user daemon-reload
+systemctl --user enable --now ipixel-status-sign
+journalctl --user -u ipixel-status-sign -f
+```
+
+To keep it running while you are logged out: `loginctl enable-linger $USER`.
+
+## Troubleshooting
+
+- **Panel does not update:** the panel accepts one Bluetooth connection at a
+  time. Close the iPixel phone app. The service connects only while sending.
+- **Weak signal:** move the panel closer to the computer; sends take a few
+  seconds even when the signal is good.
+- **Calendar errors:** the panel keeps its last status and the service retries
+  every poll. For Google, an expired sign-in says which `google-login` command
+  to run.
+
+## Privacy
+
+- Only the calendars listed in `.env` are read.
+- Event titles are used only to recognise Google focus blocks and are never
+  stored or logged. Attendees are reduced to "someone else is invited" and
+  "I declined".
+- Logs (JSON lines on stderr, captured by the journal) contain only the status,
+  its end time, and error types.
+- `scripts/check-publishable.sh` checks the repository for personal data before
+  you publish a fork.
+
+## Development
+
+```bash
+.venv/bin/pip install -e ".[google,dev]"
+.venv/bin/pytest
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+```
+
+Design and plan: [docs/design](docs/design), [docs/plans](docs/plans).
+
+## Credits
+
+- [pypixelcolor](https://github.com/lucagoc/pypixelcolor) (MIT) for panel control.
+- Text is drawn with Pillow's built-in bitmap font.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
