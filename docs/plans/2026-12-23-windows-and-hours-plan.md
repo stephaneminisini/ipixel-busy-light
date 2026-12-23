@@ -50,40 +50,90 @@
 NY = ZoneInfo("America/New_York")
 MON_FRI = frozenset(range(5))
 
-@pytest.mark.parametrize("value,expected", [
-    ("08:00-17:00", (480, 1020)), ("8:00-17:30", (480, 1050)),
-    ("00:00-24:00", (0, 1440)), (" 09:15 - 12:00 ", (555, 720)),
-])
-def test_parse_hours_valid(value, expected): assert parse_hours(value) == expected
 
-@pytest.mark.parametrize("value", [
-    "17:00-08:00", "08:00-08:00", "24:00-24:00", "08:00-24:30", "08:60-09:00",
-    "0800-1700", "08:00", "", "a-b", "08:00-17:00-18:00",
-])
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("08:00-17:00", (480, 1020)),
+        ("8:00-17:30", (480, 1050)),
+        ("00:00-24:00", (0, 1440)),
+        (" 09:15 - 12:00 ", (555, 720)),
+    ],
+)
+def test_parse_hours_valid(value, expected):
+    assert parse_hours(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "17:00-08:00",
+        "08:00-08:00",
+        "24:00-24:00",
+        "08:00-24:30",
+        "08:60-09:00",
+        "0800-1700",
+        "08:00",
+        "",
+        "a-b",
+        "08:00-17:00-18:00",
+    ],
+)
 def test_parse_hours_invalid(value):
-    with pytest.raises(ValueError): parse_hours(value)
+    with pytest.raises(ValueError):
+        parse_hours(value)
 
-@pytest.mark.parametrize("value,expected", [
-    ("Mon-Fri", MON_FRI), ("mon - fri", MON_FRI), ("MON,tue", frozenset({0, 1})),
-    ("Mon-Thu,Sat", frozenset({0, 1, 2, 3, 5})), ("Fri-Mon", frozenset({4, 5, 6, 0})),
-    ("Sun", frozenset({6})), ("Mon-Sun", frozenset(range(7))),
-])
-def test_parse_days_valid(value, expected): assert parse_days(value) == expected
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("Mon-Fri", MON_FRI),
+        ("mon - fri", MON_FRI),
+        ("MON,tue", frozenset({0, 1})),
+        ("Mon-Thu,Sat", frozenset({0, 1, 2, 3, 5})),
+        ("Fri-Mon", frozenset({4, 5, 6, 0})),
+        ("Sun", frozenset({6})),
+        ("Mon-Sun", frozenset(range(7))),
+    ],
+)
+def test_parse_days_valid(value, expected):
+    assert parse_days(value) == expected
+
 
 @pytest.mark.parametrize("value", ["", "Monday", "Mon-", "Mon,,Tue", "Xyz", "Mon-Fri-Sat"])
 def test_parse_days_invalid(value):
-    with pytest.raises(ValueError): parse_days(value)
+    with pytest.raises(ValueError):
+        parse_days(value)
 
-def at(y, mo, d, h, mi, tz=NY): return datetime(y, mo, d, h, mi, tzinfo=tz)
-HOURS = ActiveHours(480, 1020, MON_FRI)   # 2026-12-23 is a Wednesday
 
-def test_active_inside_hours(): assert HOURS.is_active(at(2026, 12, 23, 10, 0), NY)
-def test_start_is_inclusive(): assert HOURS.is_active(at(2026, 12, 23, 8, 0), NY)
-def test_end_is_exclusive(): assert not HOURS.is_active(at(2026, 12, 23, 17, 0), NY)
-def test_inactive_day(): assert not HOURS.is_active(at(2026, 12, 26, 10, 0), NY)  # Saturday
+def at(y, mo, d, h, mi, tz=NY):
+    return datetime(y, mo, d, h, mi, tzinfo=tz)
+
+
+HOURS = ActiveHours(480, 1020, MON_FRI)  # 2026-12-23 is a Wednesday
+
+
+def test_active_inside_hours():
+    assert HOURS.is_active(at(2026, 12, 23, 10, 0), NY)
+
+
+def test_start_is_inclusive():
+    assert HOURS.is_active(at(2026, 12, 23, 8, 0), NY)
+
+
+def test_end_is_exclusive():
+    assert not HOURS.is_active(at(2026, 12, 23, 17, 0), NY)
+
+
+def test_inactive_day():
+    assert not HOURS.is_active(at(2026, 12, 26, 10, 0), NY)  # Saturday
+
+
 def test_uses_configured_timezone_for_day_and_time():
     # Monday 2026-12-28 02:00 UTC is Sunday 21:00 in New York.
     assert not ActiveHours(0, 1440, MON_FRI).is_active(at(2026, 12, 28, 2, 0, timezone.utc), NY)
+
+
 def test_all_day_is_active_at_last_minute():
     assert ActiveHours(0, 1440, MON_FRI).is_active(at(2026, 12, 23, 23, 59), NY)
 ```
@@ -115,22 +165,27 @@ def test_active_hours_loaded():
     assert (cfg.active_hours.start_minute, cfg.active_hours.end_minute) == (480, 1020)
     assert cfg.active_hours.days == frozenset(range(5))
 
+
 def test_invalid_hours_and_days_reported_together():
     env = base_env() | {"ACTIVE_HOURS": "17:00-08:00", "ACTIVE_DAYS": "Funday"}
     text = "\n".join(problems_of(env))
     assert "ACTIVE_HOURS" in text and "ACTIVE_DAYS" in text
     assert "17:00-08:00" not in text and "Funday" not in text
 
+
 def test_log_file_required_on_windows():
     assert any("LOG_FILE" in p for p in problems_of_platform(base_env(), "win32"))
+
 
 def test_log_file_loaded_on_windows(tmp_path):
     cfg = load_config(base_env() | {"LOG_FILE": str(tmp_path / "x.log")}, platform="win32")
     assert cfg.log_file == tmp_path / "x.log"
 
+
 def test_log_file_rejected_on_linux(tmp_path):
     problems = problems_of_platform(base_env() | {"LOG_FILE": str(tmp_path / "x.log")}, "linux")
     assert any("LOG_FILE" in p and "Windows" in p for p in problems)
+
 
 def test_log_file_absent_on_linux_is_none():
     assert load_config(base_env(), platform="linux").log_file is None
@@ -216,18 +271,21 @@ Existing CLI tests that expect `free` must not depend on the wall clock: set `AC
 
 ```python
 def test_log_file_receives_json_lines(tmp_path):
-    path = tmp_path / "logs" / "busy.log"          # parent does not exist yet
+    path = tmp_path / "logs" / "busy.log"  # parent does not exist yet
     configure_logging("INFO", path)
     logging.getLogger("x").info("status_sent", extra={"kind": "free"})
-    for h in logging.getLogger().handlers: h.flush()
+    for h in logging.getLogger().handlers:
+        h.flush()
     line = json.loads(path.read_text().splitlines()[-1])
     assert line["event"] == "status_sent" and line["kind"] == "free"
+
 
 def test_log_file_is_rotating(tmp_path):
     configure_logging("INFO", tmp_path / "busy.log")
     (h,) = logging.getLogger().handlers
     assert isinstance(h, RotatingFileHandler)
     assert (h.maxBytes, h.backupCount) == (1_000_000, 3)
+
 
 def test_no_log_file_logs_to_stderr():
     configure_logging("INFO", None)
@@ -262,15 +320,24 @@ def test_no_log_file_logs_to_stderr():
 `tests/test_scan.py`:
 ```python
 class Dev:
-    def __init__(self, name, address): self.name, self.address = name, address
+    def __init__(self, name, address):
+        self.name, self.address = name, address
+
 
 async def test_find_panels_filters_and_sorts():
-    async def discover(timeout): return [Dev("LED_BLE_2", "B"), Dev(None, "N"), Dev("Phone", "P"), Dev("LED_BLE_1", "A")]
+    async def discover(timeout):
+        return [Dev("LED_BLE_2", "B"), Dev(None, "N"), Dev("Phone", "P"), Dev("LED_BLE_1", "A")]
+
     assert await find_panels(discover) == [("LED_BLE_1", "A"), ("LED_BLE_2", "B")]
+
 
 async def test_find_panels_passes_timeout():
     seen = []
-    async def discover(timeout): seen.append(timeout); return []
+
+    async def discover(timeout):
+        seen.append(timeout)
+        return []
+
     await find_panels(discover, timeout=3.0)
     assert seen == [3.0]
 ```
@@ -278,40 +345,61 @@ async def test_find_panels_passes_timeout():
 `tests/test_cli.py`:
 ```python
 def test_scan_prints_panels_without_env(monkeypatch, capsys):
-    async def fake(): return [("LED_BLE_1", "AA:BB:CC:DD:EE:FF")]
+    async def fake():
+        return [("LED_BLE_1", "AA:BB:CC:DD:EE:FF")]
+
     monkeypatch.setattr(cli, "find_panels", fake)
-    assert cli.main(["scan"]) == 0                      # no .env, no config errors
+    assert cli.main(["scan"]) == 0  # no .env, no config errors
     out = capsys.readouterr().out
     assert "LED_BLE_1" in out and "AA:BB:CC:DD:EE:FF" in out
 
+
 def test_scan_with_no_panels_exits_1_with_hint(monkeypatch, capsys):
-    async def fake(): return []
+    async def fake():
+        return []
+
     monkeypatch.setattr(cli, "find_panels", fake)
     assert cli.main(["scan"]) == 1
     assert "No panel found" in capsys.readouterr().err
 
+
 def test_scan_bluetooth_error_exits_1(monkeypatch, capsys):
-    async def fake(): raise BleakError("adapter off")
+    async def fake():
+        raise BleakError("adapter off")
+
     monkeypatch.setattr(cli, "find_panels", fake)
     assert cli.main(["scan"]) == 1
     assert "Bluetooth" in capsys.readouterr().err
 
+
 def test_stop_handlers_fall_back_to_signal_module_on_windows():
     class NoSignals:
-        def add_signal_handler(self, *a): raise NotImplementedError
-        def call_soon_threadsafe(self, fn): fn()
+        def add_signal_handler(self, *a):
+            raise NotImplementedError
+
+        def call_soon_threadsafe(self, fn):
+            fn()
+
     registered = {}
     stop = asyncio.Event()
-    cli._install_stop_handlers(NoSignals(), stop, register=lambda sig, h: registered.setdefault(sig, h))
+    cli._install_stop_handlers(
+        NoSignals(), stop, register=lambda sig, h: registered.setdefault(sig, h)
+    )
     assert signal.SIGINT in registered
     registered[signal.SIGINT](signal.SIGINT, None)
     assert stop.is_set()
 
+
 def test_stop_handlers_use_loop_when_supported():
     calls = []
+
     class Loop:
-        def add_signal_handler(self, sig, cb): calls.append(sig)
-    cli._install_stop_handlers(Loop(), asyncio.Event(), register=lambda *a: pytest.fail("fallback used"))
+        def add_signal_handler(self, sig, cb):
+            calls.append(sig)
+
+    cli._install_stop_handlers(
+        Loop(), asyncio.Event(), register=lambda *a: pytest.fail("fallback used")
+    )
     assert set(calls) == {signal.SIGTERM, signal.SIGINT}
 ```
 
