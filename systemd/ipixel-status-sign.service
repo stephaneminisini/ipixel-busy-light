@@ -1,0 +1,23 @@
+# systemd user unit for ipixel-status-sign.
+# Install: copy to ~/.config/systemd/user/, adjust WorkingDirectory and
+# ExecStart to where you cloned the repo, then:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now ipixel-status-sign
+# The service reads .env from WorkingDirectory.
+
+[Unit]
+Description=iPixel calendar status sign
+After=bluetooth.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/dev/ipixel-status-sign
+ExecStart=%h/dev/ipixel-status-sign/.venv/bin/ipixel-status-sign run
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
