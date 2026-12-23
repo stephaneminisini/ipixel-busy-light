@@ -48,6 +48,9 @@ def _now() -> datetime:
 
 async def _status(cfg: Config) -> int:
     now = _now()
+    if not cfg.active_hours.is_active(now, cfg.display.timezone):
+        print("off")
+        return 0
     try:
         events = await make_provider(cfg).fetch_events(now - FETCH_WINDOW, now + FETCH_WINDOW)
     except ProviderError as exc:

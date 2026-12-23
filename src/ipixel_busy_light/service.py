@@ -34,6 +34,7 @@ class StatusService:
         self._last_sent: Status | None = None
         self._lock = asyncio.Lock()
         self._suspended = False
+        self._off_hours_blanked = False
 
     async def tick(self) -> None:
         """Poll once; send to the panel only if the status changed.
@@ -49,6 +50,10 @@ class StatusService:
 
     async def _tick(self) -> None:
         now = self._clock()
+        if not self._cfg.active_hours.is_active(now, self._cfg.display.timezone):
+            await self._blank_off_hours()
+            return
+        self._off_hours_blanked = False
         try:
             events = await self._provider.fetch_events(now - FETCH_WINDOW, now + FETCH_WINDOW)
         except ProviderError as exc:
@@ -69,6 +74,12 @@ class StatusService:
                 return
             self._last_sent = status
             log.info("status_sent", extra={"kind": status.kind.value, "until": status.until})
+
+    async def _blank_off_hours(self) -> None:
+        """Outside active hours: blank once (retrying until it works), skip the calendar."""
+        if self._off_hours_blanked or self._suspended:
+            return
+        self._off_hours_blanked = await self._blank("off_hours")
 
     async def _blank_if_stale(self, now: datetime) -> None:
         """While the calendar is unreachable, a BUSY whose end has passed can no
@@ -98,11 +109,14 @@ class StatusService:
             self._last_sent = None
         await self.tick()
 
-    async def _blank(self, reason: str) -> None:
+    async def _blank(self, reason: str) -> bool:
+        """Turn the panel off; return True on success, False (logged) on failure."""
         async with self._lock:
             self._last_sent = None
             try:
                 await asyncio.wait_for(self._panel.blank(), BLANK_TIMEOUT_SECONDS)
-                log.info(f"panel_blanked_{reason}")
             except (PanelError, asyncio.TimeoutError) as exc:
                 log.warning("panel_blank_failed", extra={"error_type": type(exc).__name__})
+                return False
+            log.info(f"panel_blanked_{reason}")
+            return True

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
 from datetime import datetime, timedelta, timezone
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 
 from ipixel_busy_light.config import Config
+from ipixel_busy_light.hours import ActiveHours
 from ipixel_busy_light.logging_setup import JsonFormatter
 from ipixel_busy_light.panel import PanelError
 from ipixel_busy_light.providers import ProviderError
@@ -45,9 +47,10 @@ class FakeProvider:
 
 
 class FakePanel:
-    def __init__(self, fail_times: int = 0) -> None:
+    def __init__(self, fail_times: int = 0, blank_fail_times: int = 0) -> None:
         self.calls: list[str] = []
         self.fail_times = fail_times
+        self.blank_fail_times = blank_fail_times
 
     async def resolution(self) -> tuple[int, int]:
         return (64, 16)
@@ -60,6 +63,9 @@ class FakePanel:
 
     async def blank(self) -> None:
         self.calls.append("blank")
+        if self.blank_fail_times:
+            self.blank_fail_times -= 1
+            raise PanelError("out of range")
 
 
 class Clock:
@@ -255,3 +261,61 @@ async def test_recovery_after_outage_blank_resends(cfg: Config) -> None:
     await svc.tick()
     await svc.tick()
     assert panel.calls == ["show", "blank", "show"]
+
+
+def office(cfg: Config) -> Config:
+    """08:00-17:00 Mon-Fri in New York; NOW is Wednesday 10:00 local."""
+    return dataclasses.replace(cfg, active_hours=ActiveHours(480, 1020, frozenset(range(5))))
+
+
+EVENING = NOW + timedelta(hours=8)  # 18:00 local
+
+
+async def test_off_hours_blanks_once_and_skips_calendar(cfg: Config) -> None:
+    panel, provider, clock = FakePanel(), FakeProvider([]), Clock()
+    clock.now = EVENING
+    svc = service(office(cfg), provider, panel, clock)
+    await svc.tick()
+    await svc.tick()
+    assert panel.calls == ["blank"]
+    assert provider.windows == []
+
+
+async def test_entering_hours_sends_status(cfg: Config) -> None:
+    panel, clock = FakePanel(), Clock()
+    clock.now = EVENING
+    svc = service(office(cfg), FakeProvider([]), panel, clock)
+    await svc.tick()
+    clock.now = NOW + timedelta(days=1)  # Thursday 10:00 local
+    await svc.tick()
+    assert panel.calls == ["blank", "show"]
+
+
+async def test_leaving_hours_blanks(cfg: Config) -> None:
+    panel, clock = FakePanel(), Clock()
+    svc = service(office(cfg), FakeProvider([]), panel, clock)
+    await svc.tick()
+    clock.now = NOW + timedelta(hours=7)  # 17:00 local, end is exclusive
+    await svc.tick()
+    assert panel.calls == ["show", "blank"]
+
+
+async def test_off_hours_blank_retried_until_it_succeeds(cfg: Config) -> None:
+    panel, clock = FakePanel(blank_fail_times=1), Clock()
+    clock.now = EVENING
+    svc = service(office(cfg), FakeProvider([]), panel, clock)
+    await svc.tick()
+    await svc.tick()
+    await svc.tick()
+    assert panel.calls == ["blank", "blank"]
+
+
+async def test_resume_during_off_hours_stays_blank(cfg: Config) -> None:
+    panel, clock = FakePanel(), Clock()
+    svc = service(office(cfg), FakeProvider([]), panel, clock)
+    await svc.tick()
+    await svc.on_suspend()
+    clock.now = EVENING
+    await svc.on_resume()
+    assert panel.calls[0] == "show"
+    assert "show" not in panel.calls[1:]
