@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ipixel-status-sign"
+name = "ipixel-busy-light"
 version = "0.1.0"
 description = "Show calendar availability (BUSY / FOCUS / FREE) on an iPixel Color BLE LED panel."
 readme = "README.md"
@@ -22,10 +22,10 @@ google = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
 
 [project.scripts]
-ipixel-status-sign = "ipixel_status_sign.cli:main"
+ipixel-busy-light = "ipixel_busy_light.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ipixel_status_sign"]
+packages = ["src/ipixel_busy_light"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

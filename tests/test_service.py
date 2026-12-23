@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
-from ipixel_status_sign.config import Config
-from ipixel_status_sign.logging_setup import JsonFormatter
-from ipixel_status_sign.panel import PanelError
-from ipixel_status_sign.providers import ProviderError
-from ipixel_status_sign.render import RenderedImage
-from ipixel_status_sign.service import StatusService
-from ipixel_status_sign.status import CalendarEvent
+from ipixel_busy_light.config import Config
+from ipixel_busy_light.logging_setup import JsonFormatter
+from ipixel_busy_light.panel import PanelError
+from ipixel_busy_light.providers import ProviderError
+from ipixel_busy_light.render import RenderedImage
+from ipixel_busy_light.service import StatusService
+from ipixel_busy_light.status import CalendarEvent
 
 NOW = datetime(2026, 12, 23, 15, 0, tzinfo=timezone.utc)
 

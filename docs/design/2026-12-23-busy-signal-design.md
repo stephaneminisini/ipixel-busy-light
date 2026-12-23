@@ -1,4 +1,4 @@
-# Calendar Status Sign for iPixel LED Panels - Design
+# iPixel Busy Light - Design
 
 Date: 2026-12-23
 Status: Implemented

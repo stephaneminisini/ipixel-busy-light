@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from ipixel_status_sign.config import Config, DisplayConfig, ReclaimConfig
+from ipixel_busy_light.config import Config, DisplayConfig, ReclaimConfig
 
 
 @pytest.fixture

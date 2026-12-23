@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 
-from ipixel_status_sign import cli
-from ipixel_status_sign.config import Config
-from ipixel_status_sign.status import CalendarEvent
+from ipixel_busy_light import cli
+from ipixel_busy_light.config import Config
+from ipixel_busy_light.status import CalendarEvent
 
 from .test_config import base_env
 

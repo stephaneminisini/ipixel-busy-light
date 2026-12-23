@@ -10,9 +10,9 @@ import httplib2
 import pytest
 from googleapiclient.errors import HttpError
 
-from ipixel_status_sign.config import GoogleCalendarRef, GoogleConfig
-from ipixel_status_sign.providers import ProviderError
-from ipixel_status_sign.providers.google import GoogleProvider, build_service, google_login
+from ipixel_busy_light.config import GoogleCalendarRef, GoogleConfig
+from ipixel_busy_light.providers import ProviderError
+from ipixel_busy_light.providers.google import GoogleProvider, build_service, google_login
 
 START = datetime(2026, 12, 23, 0, 0, tzinfo=timezone.utc)
 END = datetime(2026, 12, 25, 0, 0, tzinfo=timezone.utc)
@@ -154,7 +154,7 @@ async def test_service_factory_errors_become_provider_errors(tmp_path: Path) -> 
 def test_missing_token_tells_user_to_run_login(tmp_path: Path) -> None:
     with pytest.raises(ProviderError) as exc:
         build_service(config(tmp_path), "work")
-    assert "ipixel-status-sign google-login work" in str(exc.value)
+    assert "ipixel-busy-light google-login work" in str(exc.value)
 
 
 class FakeCreds:
@@ -200,6 +200,6 @@ async def test_auth_error_mid_run_names_login_and_rebuilds_service(tmp_path: Pat
     provider = GoogleProvider(config(tmp_path), factory)
     with pytest.raises(ProviderError) as exc:
         await provider.fetch_events(START, END)
-    assert "ipixel-status-sign google-login work" in str(exc.value)
+    assert "ipixel-busy-light google-login work" in str(exc.value)
     assert await provider.fetch_events(START, END) == []
     assert built == ["work", "work"]

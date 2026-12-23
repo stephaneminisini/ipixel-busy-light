@@ -35,7 +35,7 @@ def token_path(cfg: GoogleConfig, account: str) -> Path:
 
 
 def _login_hint(account: str) -> str:
-    return f"run: ipixel-status-sign google-login {account}"
+    return f"run: ipixel-busy-light google-login {account}"
 
 
 def _write_private(path: Path, text: str) -> None:

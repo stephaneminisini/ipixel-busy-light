@@ -7,9 +7,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ipixel_status_sign.config import ReclaimConfig
-from ipixel_status_sign.providers import ProviderError
-from ipixel_status_sign.providers.reclaim import ReclaimProvider
+from ipixel_busy_light.config import ReclaimConfig
+from ipixel_busy_light.providers import ProviderError
+from ipixel_busy_light.providers.reclaim import ReclaimProvider
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "reclaim_events.json").read_text())
 START = datetime(2026, 12, 23, 6, 0, tzinfo=timezone.utc)

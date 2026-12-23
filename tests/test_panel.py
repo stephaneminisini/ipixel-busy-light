@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 from bleak.exc import BleakError
 
-from ipixel_status_sign.panel import IPixelPanel, PanelError
-from ipixel_status_sign.render import RenderedImage
+from ipixel_busy_light.panel import IPixelPanel, PanelError
+from ipixel_busy_light.render import RenderedImage
 
 
 class FakeClient:

@@ -1,4 +1,4 @@
-# iPixel Status Sign Implementation Plan
+# iPixel Busy Light Implementation Plan
 
 > The step-by-step test-first plan this project was built from, kept for
 > reference. Later changes (no BUSY pulse, larger text, letter spacing, Pillow's
@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Repo: `~/dev/ipixel-status-sign`, package `ipixel_status_sign` (src layout), console script `ipixel-status-sign`. Public; license MIT.
+- Repo: `~/dev/ipixel-busy-light`, package `ipixel_busy_light` (src layout), console script `ipixel-busy-light`. Public; license MIT.
 - Every configurable value comes from environment / `.env`. **No defaults in code.** Missing or invalid variables raise one `ConfigError` listing every problem.
 - Provider-only variables are required only for the selected provider.
 - Never log or persist: API keys, OAuth tokens, event titles, descriptions, attendees, emails.
@@ -39,7 +39,7 @@
 ### Task 1: Repository, packaging, and config loader
 
 **Files:**
-- Create: `pyproject.toml`, `.gitignore`, `.env.example`, `LICENSE`, `README.md` (stub: one paragraph + "work in progress"), `src/ipixel_status_sign/__init__.py`, `src/ipixel_status_sign/config.py`
+- Create: `pyproject.toml`, `.gitignore`, `.env.example`, `LICENSE`, `README.md` (stub: one paragraph + "work in progress"), `src/ipixel_busy_light/__init__.py`, `src/ipixel_busy_light/config.py`
 - Move in: spec to `docs/design/2026-12-23-busy-signal-design.md`, this plan to `docs/plans/2026-12-23-status-sign-plan.md`
 - Test: `tests/test_config.py`
 
@@ -56,7 +56,7 @@
 - [ ] **Step 1: Create the repo and branches**
 
 ```bash
-mkdir -p ~/dev/ipixel-status-sign && cd ~/dev/ipixel-status-sign
+mkdir -p ~/dev/ipixel-busy-light && cd ~/dev/ipixel-busy-light
 git init -b main
 # add LICENSE (MIT, "Copyright (c) 2026 Stephane Minisini"), .gitignore, README stub
 git add -A && git commit -m "chore: initial repository skeleton"
@@ -68,7 +68,7 @@ git worktree add .worktrees/status-sign-$S -b feature/status-sign-$S develop
 
 - [ ] **Step 2: Write `pyproject.toml`**
 
-hatchling build; `requires-python = ">=3.9"`; dependencies `pypixelcolor>=0.5,<0.6`, `httpx>=0.27`, `python-dotenv>=1.0`, `dbus-fast>=2.0; sys_platform == 'linux'`, `Pillow>=10`; extras `google = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]`, `dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]`; script `ipixel-status-sign = "ipixel_status_sign.cli:main"`; `[tool.pytest.ini_options] asyncio_mode = "auto"`; `[tool.ruff] line-length = 100`, lint select `E,F,I,B,UP`.
+hatchling build; `requires-python = ">=3.9"`; dependencies `pypixelcolor>=0.5,<0.6`, `httpx>=0.27`, `python-dotenv>=1.0`, `dbus-fast>=2.0; sys_platform == 'linux'`, `Pillow>=10`; extras `google = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]`, `dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]`; script `ipixel-busy-light = "ipixel_busy_light.cli:main"`; `[tool.pytest.ini_options] asyncio_mode = "auto"`; `[tool.ruff] line-length = 100`, lint select `E,F,I,B,UP`.
 Create `.venv` with `python3 -m venv .venv && .venv/bin/pip install -e ".[google,dev]"`.
 
 - [ ] **Step 3: Write `.env.example`**
@@ -108,7 +108,7 @@ Run: `.venv/bin/pytest -v && .venv/bin/ruff check . && .venv/bin/ruff format --c
 ### Task 2: Event model and status rules
 
 **Files:**
-- Create: `src/ipixel_status_sign/status.py`
+- Create: `src/ipixel_busy_light/status.py`
 - Test: `tests/test_status.py`
 
 **Interfaces:**
@@ -151,7 +151,7 @@ for e in sorted(busy_events, key=lambda e: e.start):
 ### Task 3: Rendering
 
 **Files:**
-- Create: `src/ipixel_status_sign/render.py`, `src/ipixel_status_sign/fonts/` (bundled pixel font + its license file)
+- Create: `src/ipixel_busy_light/render.py`, `src/ipixel_busy_light/fonts/` (bundled pixel font + its license file)
 - Test: `tests/test_render.py`
 
 **Interfaces:**
@@ -184,7 +184,7 @@ Black background. Use a bundled bitmap/pixel TTF with an MIT/OFL/public-domain l
 ### Task 4: Panel adapter
 
 **Files:**
-- Create: `src/ipixel_status_sign/panel.py`
+- Create: `src/ipixel_busy_light/panel.py`
 - Test: `tests/test_panel.py`
 
 **Interfaces:**
@@ -216,7 +216,7 @@ Black background. Use a bundled bitmap/pixel TTF with an MIT/OFL/public-domain l
 ### Task 5: Reclaim provider
 
 **Files:**
-- Create: `src/ipixel_status_sign/providers/__init__.py` (defines `ProviderError` and `class CalendarProvider(Protocol): async def fetch_events(self, start: datetime, end: datetime) -> list[CalendarEvent]`), `src/ipixel_status_sign/providers/reclaim.py`
+- Create: `src/ipixel_busy_light/providers/__init__.py` (defines `ProviderError` and `class CalendarProvider(Protocol): async def fetch_events(self, start: datetime, end: datetime) -> list[CalendarEvent]`), `src/ipixel_busy_light/providers/reclaim.py`
 - Test: `tests/test_reclaim.py`, `tests/fixtures/reclaim_events.json` (synthetic)
 
 **Interfaces:**
@@ -246,14 +246,14 @@ Create a key in Reclaim's developer settings and adds `RECLAIM_API_KEY` and `REC
 ### Task 6: Google provider and login command
 
 **Files:**
-- Create: `src/ipixel_status_sign/providers/google.py`
+- Create: `src/ipixel_busy_light/providers/google.py`
 - Test: `tests/test_google.py`
 
 **Interfaces:**
 - Consumes: `GoogleConfig`, `GoogleCalendarRef` (Task 1); `CalendarEvent` (Task 2); `ProviderError` (Task 5).
 - Produces:
   - `class GoogleProvider: __init__(self, cfg: GoogleConfig, service_factory: Callable[[str], Any])` — factory takes an account label and returns a Calendar v3 service.
-  - `def build_service(cfg: GoogleConfig, account: str) -> Any` — loads `<token_dir>/<account>.token.json`, refreshes, raises `ProviderError("... run: ipixel-status-sign google-login <account>")` if missing or refresh fails.
+  - `def build_service(cfg: GoogleConfig, account: str) -> Any` — loads `<token_dir>/<account>.token.json`, refreshes, raises `ProviderError("... run: ipixel-busy-light google-login <account>")` if missing or refresh fails.
   - `def google_login(cfg: GoogleConfig, account: str) -> Path` — `InstalledAppFlow.from_client_secrets_file(..., scopes=["https://www.googleapis.com/auth/calendar.readonly"]).run_local_server(port=0)`; writes token file with mode 0600, creating `token_dir` with mode 0700.
 
 - [ ] **Step 1: Write failing tests** with a fake service returning canned `events().list().execute()` pages (synthetic):
@@ -272,7 +272,7 @@ Create a key in Reclaim's developer settings and adds `RECLAIM_API_KEY` and `REC
 ### Task 7: Service loop, suspend/stop blanking, CLI
 
 **Files:**
-- Create: `src/ipixel_status_sign/service.py`, `src/ipixel_status_sign/sleep.py`, `src/ipixel_status_sign/cli.py`, `src/ipixel_status_sign/logging_setup.py`
+- Create: `src/ipixel_busy_light/service.py`, `src/ipixel_busy_light/sleep.py`, `src/ipixel_busy_light/cli.py`, `src/ipixel_busy_light/logging_setup.py`
 - Test: `tests/test_service.py`, `tests/test_cli.py`
 
 **Interfaces:**
@@ -295,7 +295,7 @@ Create a key in Reclaim's developer settings and adds `RECLAIM_API_KEY` and `REC
 
 - [ ] **Step 2: Run** — FAIL. **Step 3: Implement**. SIGTERM/SIGINT set `stop` via `loop.add_signal_handler`. Blank on stop is best effort with a 15 s timeout; failures logged. If `SleepWatcher.start()` fails (no logind), log a warning and continue. **Step 4: Run all tests + ruff** — PASS, clean.
 
-- [ ] **Step 5: Live check (Reclaim)**: `ipixel-status-sign status` prints the expected kind for "now" per the real calendar; then `ipixel-status-sign run` in the foreground for 3 polls; confirm the panel shows the right status; Ctrl-C blanks the panel.
+- [ ] **Step 5: Live check (Reclaim)**: `ipixel-busy-light status` prints the expected kind for "now" per the real calendar; then `ipixel-busy-light run` in the foreground for 3 polls; confirm the panel shows the right status; Ctrl-C blanks the panel.
 
 - [ ] **Step 6: Commit** `feat: add status service, suspend blanking, and CLI`
 
@@ -304,12 +304,12 @@ Create a key in Reclaim's developer settings and adds `RECLAIM_API_KEY` and `REC
 ### Task 8: systemd unit, README, publish check
 
 **Files:**
-- Create: `systemd/ipixel-status-sign.service`, `docs/providers.md` (finish), `scripts/check-publishable.sh`
+- Create: `systemd/ipixel-busy-light.service`, `docs/providers.md` (finish), `scripts/check-publishable.sh`
 - Modify: `README.md`
 
 - [ ] **Step 1: systemd user unit**
 
-`Type=simple`, `WorkingDirectory=%h/dev/ipixel-status-sign` (README says to adjust), `ExecStart=<WorkingDirectory>/.venv/bin/ipixel-status-sign run`, `Restart=on-failure`, `RestartSec=30`, `KillSignal=SIGTERM`, `TimeoutStopSec=30`, `After=bluetooth.target`, `WantedBy=default.target`. The CLI reads `.env` from the working directory.
+`Type=simple`, `WorkingDirectory=%h/dev/ipixel-busy-light` (README says to adjust), `ExecStart=<WorkingDirectory>/.venv/bin/ipixel-busy-light run`, `Restart=on-failure`, `RestartSec=30`, `KillSignal=SIGTERM`, `TimeoutStopSec=30`, `After=bluetooth.target`, `WantedBy=default.target`. The CLI reads `.env` from the working directory.
 
 - [ ] **Step 2: README**
 
@@ -319,6 +319,6 @@ Sections: what it does (with the three states), hardware (iPixel Color BLE panel
 
 Fails (exit 1) if `git grep` over the tree **and** `git log -p --all` finds: any email not `@example.com`, a MAC address other than `AA:BB:CC:DD:EE:FF`, the strings in an ignored local file `.publish-denylist` (real calendar IDs, domains, device address; the file itself is git-ignored), or tracked files matching `.env`, `*token*.json`, `client_secret*.json`. Run it; Expected: exit 0.
 
-- [ ] **Step 4: Install and run as a service on the maintainer's desktop**; check `journalctl --user -u ipixel-status-sign -f` for one state change; `systemctl --user stop` blanks the panel; suspend/resume once while watching the panel.
+- [ ] **Step 4: Install and run as a service on the maintainer's desktop**; check `journalctl --user -u ipixel-busy-light -f` for one state change; `systemctl --user stop` blanks the panel; suspend/resume once while watching the panel.
 
 - [ ] **Step 5: Commit** `docs: add README, systemd unit, and publish check`; then merge the feature branch into `develop` locally. Publishing (creating the GitHub repo, pushing, merging to `main`) is a separate manual step.

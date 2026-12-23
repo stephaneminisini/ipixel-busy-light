@@ -65,7 +65,7 @@ class SleepWatcher:
         if self._fd is not None:
             return
         self._fd = await self._manager.call_inhibit(
-            "sleep", "ipixel-status-sign", "Blank the status panel before sleep", "delay"
+            "sleep", "ipixel-busy-light", "Blank the status panel before sleep", "delay"
         )
 
     def _release(self) -> None:

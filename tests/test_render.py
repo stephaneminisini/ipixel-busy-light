@@ -7,9 +7,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from PIL import Image
 
-from ipixel_status_sign.config import DisplayConfig
-from ipixel_status_sign.render import format_until, render_status
-from ipixel_status_sign.status import Status, StatusKind
+from ipixel_busy_light.config import DisplayConfig
+from ipixel_busy_light.render import format_until, render_status
+from ipixel_busy_light.status import Status, StatusKind
 
 LA = ZoneInfo("America/Los_Angeles")
 RED, PURPLE, GREEN = (255, 0, 0), (128, 0, 255), (0, 192, 0)

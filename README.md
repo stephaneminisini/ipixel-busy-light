@@ -1,7 +1,7 @@
-# ipixel-status-sign
+# ipixel-busy-light
 
-Turn an iPixel Color Bluetooth LED panel into an automatic availability sign
-driven by your calendar:
+Turn an iPixel Color LED panel into a calendar-driven busy light: BUSY / FOCUS /
+FREE from Reclaim.ai or Google Calendar.
 
 | Status | Shown when |
 |---|---|
@@ -22,16 +22,18 @@ Calendar source is either [Reclaim.ai](https://reclaim.ai) or Google Calendar.
 
 ## Hardware
 
-- An iPixel Color BLE LED panel (tested: 64x16). Other sizes should work; the
-  layout adapts to the size the panel reports.
+- An iPixel Color BLE LED panel, controlled by the iPixel Color phone app
+  ([search on Amazon](https://www.amazon.com/s?k=iPixel+Color+LED+panel)).
+  Tested with a 64x16 panel. There is no size setting: the service reads the
+  size the panel reports and lays the text out to fit.
 - A Linux computer with Bluetooth (BlueZ) in range of the panel. It must be on
   for the sign to update.
 
 ## Install
 
 ```bash
-git clone <this repo> ~/dev/ipixel-status-sign
-cd ~/dev/ipixel-status-sign
+git clone https://github.com/stephaneminisini/ipixel-busy-light.git ~/dev/ipixel-busy-light
+cd ~/dev/ipixel-busy-light
 python3 -m venv .venv
 .venv/bin/pip install -e .            # Reclaim only
 .venv/bin/pip install -e ".[google]"  # with Google Calendar support
@@ -73,7 +75,7 @@ Focus time is Reclaim's own Focus category.
 4. Sign in once per label (opens a browser):
 
    ```bash
-   .venv/bin/ipixel-status-sign google-login work
+   .venv/bin/ipixel-busy-light google-login work
    ```
 
 A Google Workspace admin may block OAuth apps they have not approved.
@@ -85,18 +87,18 @@ such as Reclaim).
 ## Run
 
 ```bash
-.venv/bin/ipixel-status-sign status   # print the current status, panel untouched
-.venv/bin/ipixel-status-sign run      # run in the foreground; Ctrl-C blanks the panel
+.venv/bin/ipixel-busy-light status   # print the current status, panel untouched
+.venv/bin/ipixel-busy-light run      # run in the foreground; Ctrl-C blanks the panel
 ```
 
 ### As a service
 
 ```bash
-cp systemd/ipixel-status-sign.service ~/.config/systemd/user/
+cp systemd/ipixel-busy-light.service ~/.config/systemd/user/
 # edit WorkingDirectory and ExecStart if you cloned somewhere else
 systemctl --user daemon-reload
-systemctl --user enable --now ipixel-status-sign
-journalctl --user -u ipixel-status-sign -f
+systemctl --user enable --now ipixel-busy-light
+journalctl --user -u ipixel-busy-light -f
 ```
 
 To keep it running while you are logged out: `loginctl enable-linger $USER`.

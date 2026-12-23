@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from ipixel_status_sign.status import CalendarEvent, Status, StatusKind, decide_status
+from ipixel_busy_light.status import CalendarEvent, Status, StatusKind, decide_status
 
 NOW = datetime(2026, 12, 23, 15, 0, tzinfo=timezone.utc)
 GAP = timedelta(minutes=5)

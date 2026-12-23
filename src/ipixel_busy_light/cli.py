@@ -96,9 +96,9 @@ def _google_login(cfg: Config, account: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="ipixel-status-sign")
+    parser = argparse.ArgumentParser(prog="ipixel-busy-light")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("run", help="run the status sign service")
+    sub.add_parser("run", help="run the busy light service")
     sub.add_parser("status", help="print the current status without touching the panel")
     login = sub.add_parser("google-login", help="authorise one Google account")
     login.add_argument("account", help="account label from GOOGLE_CALENDARS")

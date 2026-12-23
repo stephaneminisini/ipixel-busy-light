@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from ipixel_status_sign import sleep
-from ipixel_status_sign.sleep import SleepUnavailable, SleepWatcher
+from ipixel_busy_light import sleep
+from ipixel_busy_light.sleep import SleepUnavailable, SleepWatcher
 
 
 async def noop() -> None:

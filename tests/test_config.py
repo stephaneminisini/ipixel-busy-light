@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from ipixel_status_sign.config import ConfigError, GoogleCalendarRef, load_config
+from ipixel_busy_light.config import ConfigError, GoogleCalendarRef, load_config
 
 COMMON_VARS = [
     "CALENDAR_PROVIDER",
