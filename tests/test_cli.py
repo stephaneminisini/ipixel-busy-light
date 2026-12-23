@@ -167,3 +167,18 @@ def test_stop_handlers_use_loop_when_supported() -> None:
         register=lambda *args: pytest.fail("fallback used"),
     )
     assert set(calls) == {signal.SIGTERM, signal.SIGINT}
+
+
+def test_unusable_log_file_exits_2_with_clean_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for key, value in always_env().items():
+        monkeypatch.setenv(key, value)
+
+    def broken(level: str, log_file: Any) -> None:
+        raise PermissionError("access denied")
+
+    monkeypatch.setattr(cli, "configure_logging", broken)
+    assert cli.main(["status"]) == 2
+    err = capsys.readouterr().err
+    assert "LOG_FILE" in err and "Traceback" not in err

@@ -157,7 +157,11 @@ def main(argv: list[str] | None = None) -> int:
         for problem in exc.problems:
             print(f"  - {problem}", file=sys.stderr)
         return 2
-    configure_logging(cfg.log_level, cfg.log_file)
+    try:
+        configure_logging(cfg.log_level, cfg.log_file)
+    except OSError as exc:
+        print(f"error: cannot open LOG_FILE: {exc}", file=sys.stderr)
+        return 2
 
     if args.command == "status":
         return asyncio.run(_status(cfg))
