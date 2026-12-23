@@ -11,7 +11,7 @@ Run every command below in **PowerShell**.
 
 ## 1. Install Python
 
-Install Python 3.9 or newer:
+Install Python 3.10 or newer:
 
 ```powershell
 winget install -e --id Python.Python.3.12

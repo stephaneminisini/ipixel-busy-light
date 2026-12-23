@@ -15,7 +15,7 @@ Bluetooth permission flow; revisit later).
 
 ## Goals
 
-- Runs on Windows 10/11 with Python 3.9+ and the panel over Bluetooth LE.
+- Runs on Windows 10/11 with Python 3.10+ and the panel over Bluetooth LE.
 - Active hours on every platform: blank outside them, normal status inside.
 - A `scan` command that finds the panel and prints its Bluetooth address.
 - Starts automatically at sign-in on Windows with no console window.

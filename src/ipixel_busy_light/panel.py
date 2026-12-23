@@ -6,8 +6,8 @@ import asyncio
 import logging
 import os
 import tempfile
-from collections.abc import Awaitable
-from typing import Any, Callable, Protocol, TypeVar
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol, TypeVar
 
 from bleak.exc import BleakError
 from pypixelcolor.client import AsyncClient

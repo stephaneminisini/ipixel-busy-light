@@ -1,6 +1,6 @@
 # Install on Linux
 
-You need Python 3.9 or newer, Bluetooth (BlueZ), and the panel in range.
+You need Python 3.10 or newer, Bluetooth (BlueZ), and the panel in range.
 
 ## 1. Get the code
 

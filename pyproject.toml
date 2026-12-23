@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Show calendar availability (BUSY / FOCUS / FREE) on an iPixel Color BLE LED panel."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "pypixelcolor>=0.5,<0.6",
     "httpx>=0.27",
@@ -39,7 +39,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
