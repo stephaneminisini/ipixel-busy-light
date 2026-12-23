@@ -33,13 +33,21 @@ class StatusService:
         self._clock = clock
         self._last_sent: Status | None = None
         self._lock = asyncio.Lock()
+        self._suspended = False
 
     async def tick(self) -> None:
         """Poll once; send to the panel only if the status changed.
 
-        Provider and panel errors are logged, never raised: the display keeps
-        its last status and the next tick retries.
+        Never raises: provider and panel errors are logged as warnings and any
+        unexpected error is logged as an error, so the loop keeps running; the
+        display keeps its last status and the next tick retries.
         """
+        try:
+            await self._tick()
+        except Exception as exc:  # noqa: BLE001 - last resort after specific handlers in _tick
+            log.error("tick_failed", extra={"error_type": type(exc).__name__})
+
+    async def _tick(self) -> None:
         now = self._clock()
         try:
             events = await self._provider.fetch_events(now - FETCH_WINDOW, now + FETCH_WINDOW)
@@ -50,7 +58,7 @@ class StatusService:
             return
         status = decide_status(events, now, self._cfg.busy_merge_gap)
         async with self._lock:
-            if status == self._last_sent:
+            if self._suspended or status == self._last_sent:
                 return
             try:
                 width, height = await self._panel.resolution()
@@ -72,10 +80,13 @@ class StatusService:
         await self._blank("stopping")
 
     async def on_suspend(self) -> None:
+        async with self._lock:
+            self._suspended = True
         await self._blank("suspending")
 
     async def on_resume(self) -> None:
         async with self._lock:
+            self._suspended = False
             self._last_sent = None
         await self.tick()
 

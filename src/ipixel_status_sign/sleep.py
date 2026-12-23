@@ -62,6 +62,8 @@ class SleepWatcher:
             self._bus = None
 
     async def _inhibit(self) -> None:
+        if self._fd is not None:
+            return
         self._fd = await self._manager.call_inhibit(
             "sleep", "ipixel-status-sign", "Blank the status panel before sleep", "delay"
         )
@@ -78,10 +80,13 @@ class SleepWatcher:
 
     async def _handle(self, going_to_sleep: bool) -> None:
         if going_to_sleep:
+            # Release only the lock held now; resume may take a new one meanwhile.
+            fd, self._fd = self._fd, None
             try:
                 await self._on_suspend()
             finally:
-                self._release()
+                if fd is not None:
+                    os.close(fd)
             return
         try:
             await self._inhibit()

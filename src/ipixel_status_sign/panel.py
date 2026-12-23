@@ -16,7 +16,8 @@ from .render import RenderedImage
 
 T = TypeVar("T")
 OPERATION_TIMEOUT_SECONDS = 60
-_BLE_ERRORS = (BleakError, asyncio.TimeoutError, OSError)
+# pypixelcolor raises RuntimeError (no ack, link lost) and ValueError (short reply).
+_BLE_ERRORS = (BleakError, asyncio.TimeoutError, OSError, RuntimeError, ValueError)
 
 log = logging.getLogger(__name__)
 
@@ -98,9 +99,24 @@ class IPixelPanel:
             raise PanelError(f"panel update failed: {type(exc).__name__}") from exc
         finally:
             try:
-                await self._timed(client.disconnect())
+                await self._timed(self._close(client))
             except _BLE_ERRORS as exc:
-                log.warning("panel disconnect failed: %s", type(exc).__name__)
+                log.warning("panel_disconnect_failed", extra={"error_type": type(exc).__name__})
+
+    @staticmethod
+    async def _close(client: Any) -> None:
+        """Disconnect, including a link left half-open by a failed connect().
+
+        pypixelcolor's AsyncClient.disconnect() is a no-op unless connect()
+        fully succeeded, but the BLE link may already be up; close it through
+        the session so the phone app can still connect.
+        """
+        if getattr(client, "_connected", True):
+            await client.disconnect()
+            return
+        session = getattr(client, "_session", None)
+        if session is not None:
+            await session.disconnect()
 
     @staticmethod
     async def _timed(awaitable: Awaitable[T]) -> T:

@@ -137,6 +137,14 @@ def _matching(pattern: re.Pattern[str]) -> Callable[[str], str]:
     return parse
 
 
+def _latin1_text(value: str) -> str:
+    try:
+        value.encode("latin-1")
+    except UnicodeEncodeError as exc:
+        raise ValueError(value) from exc
+    return value
+
+
 def _color(value: str) -> RGB:
     if not _COLOR_RE.match(value):
         raise ValueError(value)
@@ -228,7 +236,10 @@ def load_config(env: Mapping[str, str]) -> Config:
         f"an integer of at least {MIN_POLL_SECONDS}",
     )
     gap = r.parse("BUSY_MERGE_GAP_MINUTES", _int_range(0), "an integer of 0 or more")
-    texts = [r.raw(name) for name in ("BUSY_TEXT", "FOCUS_TEXT", "FREE_TEXT")]
+    texts = [
+        r.parse(name, _latin1_text, "text using only Latin-1 characters (the panel font's range)")
+        for name in ("BUSY_TEXT", "FOCUS_TEXT", "FREE_TEXT")
+    ]
     colors = [
         r.parse(name, _color, "a #RRGGBB colour")
         for name in ("BUSY_COLOR", "FOCUS_COLOR", "FREE_COLOR")

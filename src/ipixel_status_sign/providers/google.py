@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+import httplib2
 from google.auth.exceptions import GoogleAuthError, RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -145,6 +146,18 @@ class GoogleProvider:
                 status = getattr(exc.resp, "status", "unknown")
                 raise ProviderError(
                     f"Google Calendar request failed for account '{ref.account}' (HTTP {status})"
+                ) from exc
+            except GoogleAuthError as exc:
+                # Rebuild the service next poll so a fresh google-login is picked up.
+                self._services.pop(ref.account, None)
+                raise ProviderError(
+                    f"Google sign-in for account '{ref.account}' failed "
+                    f"({type(exc).__name__}); {_login_hint(ref.account)}"
+                ) from exc
+            except (httplib2.HttpLib2Error, OSError) as exc:
+                raise ProviderError(
+                    f"Google Calendar unreachable for account '{ref.account}' "
+                    f"({type(exc).__name__})"
                 ) from exc
             except (KeyError, TypeError, ValueError) as exc:
                 raise ProviderError(

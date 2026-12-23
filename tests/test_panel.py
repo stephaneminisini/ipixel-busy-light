@@ -101,3 +101,31 @@ async def test_ble_errors_are_wrapped_in_panel_error(error: Exception) -> None:
 async def test_disconnect_failure_does_not_mask_success() -> None:
     client = FakeClient(fail_on="disconnect")
     await make_panel(client).blank()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("cur12k_no_answer: no ack from device"), ValueError("Response too short")],
+)
+async def test_pypixelcolor_errors_are_wrapped_in_panel_error(error: Exception) -> None:
+    client = FakeClient(fail_on="send_image", error=error)
+    with pytest.raises(PanelError):
+        await make_panel(client).show(IMAGE)
+
+
+class FakeSession:
+    def __init__(self) -> None:
+        self.disconnected = False
+
+    async def disconnect(self) -> None:
+        self.disconnected = True
+
+
+async def test_half_open_connection_is_torn_down() -> None:
+    client = FakeClient(fail_on="connect", error=RuntimeError("Failed to retrieve device info"))
+    client._connected = False  # type: ignore[attr-defined]
+    client._session = FakeSession()  # type: ignore[attr-defined]
+    with pytest.raises(PanelError):
+        await make_panel(client).blank()
+    assert client._session.disconnected  # type: ignore[attr-defined]
+    assert ("disconnect",) not in client.calls

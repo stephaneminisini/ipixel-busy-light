@@ -205,3 +205,10 @@ def test_config_error_str_lists_one_problem_per_line() -> None:
     with pytest.raises(ConfigError) as exc:
         load_config({})
     assert str(exc.value).count("\n") == len(exc.value.problems) - 1
+
+
+@pytest.mark.parametrize("text", ["Занят", "空き", "OK ✓"])
+def test_text_outside_latin1_rejected(text: str) -> None:
+    env = base_env()
+    env["FREE_TEXT"] = text
+    assert any("FREE_TEXT" in p for p in problems_of(env))

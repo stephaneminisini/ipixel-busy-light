@@ -175,3 +175,31 @@ def test_google_login_writes_token_with_private_permissions(tmp_path: Path) -> N
     assert path.read_text() == '{"token": "t"}'
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(cfg.token_dir.stat().st_mode) == 0o700
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httplib2.ServerNotFoundError("dns"), OSError("net down"), TimeoutError("slow")],
+)
+async def test_network_errors_raise_provider_error(tmp_path: Path, error: Exception) -> None:
+    provider, _ = provider_with(tmp_path, [error])
+    with pytest.raises(ProviderError):
+        await provider.fetch_events(START, END)
+
+
+async def test_auth_error_mid_run_names_login_and_rebuilds_service(tmp_path: Path) -> None:
+    from google.auth.exceptions import RefreshError
+
+    built: list[str] = []
+    services = [FakeService([RefreshError("revoked")]), FakeService([{"items": []}])]
+
+    def factory(account: str) -> FakeService:
+        built.append(account)
+        return services[len(built) - 1]
+
+    provider = GoogleProvider(config(tmp_path), factory)
+    with pytest.raises(ProviderError) as exc:
+        await provider.fetch_events(START, END)
+    assert "ipixel-status-sign google-login work" in str(exc.value)
+    assert await provider.fetch_events(START, END) == []
+    assert built == ["work", "work"]

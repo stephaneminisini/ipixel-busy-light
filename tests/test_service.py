@@ -174,3 +174,43 @@ def test_json_formatter_keeps_only_allowed_fields() -> None:
         "error_type",
         "provider",
     }
+
+
+async def test_unexpected_error_in_tick_is_logged_not_raised(
+    cfg: Config, caplog: pytest.LogCaptureFixture
+) -> None:
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider(RuntimeError("bug"), []), panel)
+    with caplog.at_level(logging.ERROR):
+        await svc.tick()
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
+    await svc.tick()
+    assert panel.calls == ["show"]
+
+
+class GatedProvider:
+    def __init__(self) -> None:
+        self.gate = asyncio.Event()
+        self.calls = 0
+
+    async def fetch_events(self, start: datetime, end: datetime) -> list[CalendarEvent]:
+        self.calls += 1
+        if self.calls > 1:
+            await self.gate.wait()
+            return [meeting(-5, 30)]
+        return []
+
+
+async def test_tick_in_flight_during_suspend_does_not_relight(cfg: Config) -> None:
+    panel = FakePanel()
+    provider = GatedProvider()
+    svc = StatusService(cfg, provider, panel, Clock())
+    await svc.tick()
+    in_flight = asyncio.create_task(svc.tick())
+    await asyncio.sleep(0)
+    await svc.on_suspend()
+    provider.gate.set()
+    await in_flight
+    assert panel.calls == ["show", "blank"]
+    await svc.on_resume()
+    assert panel.calls == ["show", "blank", "show"]
