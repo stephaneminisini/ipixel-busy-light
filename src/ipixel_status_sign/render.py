@@ -12,15 +12,13 @@ from PIL import Image, ImageDraw, ImageFont
 from .config import RGB, DisplayConfig
 from .status import Status, StatusKind
 
-PULSE_LEVELS = (0.4, 0.55, 0.7, 0.85, 1.0, 0.85, 0.7, 0.55)
-PULSE_FRAME_MS = 150
 _FONT = ImageFont.load_default_imagefont()
 
 
 @dataclass(frozen=True)
 class RenderedImage:
     data: bytes
-    extension: str  # ".gif" | ".png"
+    extension: str  # file suffix pypixelcolor uses to detect the format, e.g. ".png"
 
 
 def format_until(until: datetime, tz: ZoneInfo, time_format: str) -> str:
@@ -39,24 +37,31 @@ def _text_mask(text: str) -> Image.Image:
     return canvas.crop(ink) if ink else canvas
 
 
+def _scale_to_fit(glyphs: Image.Image, width: int, height: int) -> Image.Image:
+    """Enlarge by the largest whole factor that still fits; never shrink."""
+    factor = max(1, min(width // glyphs.width, height // glyphs.height))
+    if factor == 1:
+        return glyphs
+    size = (glyphs.width * factor, glyphs.height * factor)
+    return glyphs.resize(size, Image.Resampling.NEAREST)
+
+
 def _layout_mask(lines: list[str], width: int, height: int) -> Image.Image:
-    """Center each line horizontally and within an equal-height band; clip overflow."""
+    """Scale each line up to fill its band, center it, and clip any overflow."""
     mask = Image.new("1", (width, height))
     band = height // len(lines)
     for index, line in enumerate(lines):
-        glyphs = _text_mask(line)
+        glyphs = _scale_to_fit(_text_mask(line), width, band)
         x = (width - glyphs.width) // 2
         y = index * band + (band - glyphs.height) // 2
         mask.paste(glyphs, (x, y))
     return mask
 
 
-def _frame(mask: Image.Image, color: RGB, level: float = 1.0) -> Image.Image:
-    frame = Image.new("P", mask.size, 0)
-    scaled = tuple(round(c * level) for c in color)
-    frame.putpalette([0, 0, 0, *scaled])
-    frame.paste(1, mask=mask)
-    return frame
+def _colorize(mask: Image.Image, color: RGB) -> Image.Image:
+    image = Image.new("RGB", mask.size, (0, 0, 0))
+    image.paste(color, mask=mask)
+    return image
 
 
 def _lines(status: Status, display: DisplayConfig, height: int) -> tuple[list[str], RGB]:
@@ -71,25 +76,12 @@ def _lines(status: Status, display: DisplayConfig, height: int) -> tuple[list[st
 
 
 def render_status(status: Status, display: DisplayConfig, width: int, height: int) -> RenderedImage:
-    """Render status for a width x height panel.
+    """Render status as a static PNG for a width x height panel.
 
-    BUSY is an animated GIF that pulses; FOCUS and FREE are static PNGs.
-    Text wider than the panel is clipped, never an error.
+    Text is enlarged to fill the panel where it fits; text wider than the
+    panel is clipped, never an error.
     """
     lines, color = _lines(status, display, height)
-    mask = _layout_mask(lines, width, height)
     out = io.BytesIO()
-    if status.kind == StatusKind.BUSY:
-        frames = [_frame(mask, color, level) for level in PULSE_LEVELS]
-        frames[0].save(
-            out,
-            format="GIF",
-            save_all=True,
-            append_images=frames[1:],
-            duration=PULSE_FRAME_MS,
-            loop=0,
-            optimize=False,
-        )
-        return RenderedImage(out.getvalue(), ".gif")
-    _frame(mask, color).convert("RGB").save(out, format="PNG")
+    _colorize(_layout_mask(lines, width, height), color).save(out, format="PNG")
     return RenderedImage(out.getvalue(), ".png")

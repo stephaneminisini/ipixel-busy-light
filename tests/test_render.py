@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from PIL import Image, ImageSequence
+from PIL import Image
 
 from ipixel_status_sign.config import DisplayConfig
 from ipixel_status_sign.render import format_until, render_status
@@ -79,16 +79,35 @@ def test_focus_renders_in_focus_colour() -> None:
     assert colours(Image.open(io.BytesIO(image.data))) == {(0, 0, 0), PURPLE}
 
 
-def test_busy_renders_animated_gif() -> None:
+def test_busy_renders_static_png_without_pulse() -> None:
     until = datetime(2026, 12, 23, 20, 0, tzinfo=LA)
     image = render_status(Status(StatusKind.BUSY, until), display(), 64, 16)
-    assert image.extension == ".gif"
+    assert image.extension == ".png"
     img = Image.open(io.BytesIO(image.data))
     assert img.size == (64, 16)
-    assert getattr(img, "n_frames", 1) >= 4
-    frame_colours = [colours(frame.copy()) for frame in ImageSequence.Iterator(img)]
-    assert any(RED in c for c in frame_colours)
-    assert all(c <= {(0, 0, 0)} | {(r, 0, 0) for r in range(256)} for c in frame_colours)
+    assert getattr(img, "n_frames", 1) == 1
+    assert colours(img) == {(0, 0, 0), RED}
+
+
+def ink_box(image_data: bytes) -> tuple[int, int, int, int]:
+    rgb = Image.open(io.BytesIO(image_data)).convert("RGB")
+    box = rgb.getbbox()
+    assert box is not None
+    return box
+
+
+def test_single_line_text_is_scaled_up_to_fill_panel() -> None:
+    image = render_status(Status(StatusKind.FREE, None), display(), 64, 16)
+    left, top, right, bottom = ink_box(image.data)
+    assert bottom - top >= 12
+    assert right - left <= 64
+
+
+def test_focus_text_scaled_but_fits_width() -> None:
+    image = render_status(Status(StatusKind.FOCUS, None), display(), 64, 16)
+    left, top, right, bottom = ink_box(image.data)
+    assert bottom - top >= 12
+    assert left >= 0 and right <= 64
 
 
 def test_busy_shows_until_line_on_16_rows() -> None:
