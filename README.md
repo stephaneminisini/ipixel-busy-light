@@ -56,6 +56,26 @@ Find your panel's address (close the iPixel phone app first):
 bluetoothctl devices | grep LED_BLE
 ```
 
+### Mounting
+
+`PANEL_ROTATION` is how far the panel is turned clockwise from its normal
+position, seen from the front: `0`, `90`, `180` or `270`. At `90` and `270` the
+panel stands on its side, so the letters are stacked top to bottom and the
+BUSY end time is left out. Restart the service after changing it.
+
+For the tested panel, whose cable is on the right in its normal position:
+
+| `PANEL_ROTATION` | Cable is on the | Text |
+|---|---|---|
+| `0` | right | normal |
+| `90` | bottom | stacked |
+| `180` | left | normal |
+| `270` | top | stacked |
+
+Upgrading from a version without `PANEL_ROTATION`: add it to `.env` (use `0`
+to keep the panel as it was) before restarting, or the service refuses to
+start.
+
 ### Reclaim.ai
 
 1. In Reclaim, create an API key in the developer settings.
