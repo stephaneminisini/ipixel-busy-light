@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from ipixel_busy_light.config import Config, DisplayConfig, ReclaimConfig
+from ipixel_busy_light.hours import ActiveHours
 
 
 @pytest.fixture
@@ -19,6 +20,7 @@ def cfg() -> Config:
         free_color=(0, 192, 0),
         time_format="12h",
         timezone=ZoneInfo("America/New_York"),
+        rotation=0,
     )
     return Config(
         provider="reclaim",
@@ -27,6 +29,8 @@ def cfg() -> Config:
         poll_interval_seconds=15,
         busy_merge_gap=timedelta(minutes=5),
         log_level="INFO",
+        active_hours=ActiveHours(0, 1440, frozenset(range(7))),
+        log_file=None,
         display=display,
         reclaim=ReclaimConfig(api_key="test-key", calendar_ids=(111111,)),
         google=None,

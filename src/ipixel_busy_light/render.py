@@ -15,6 +15,13 @@ from .status import Status, StatusKind
 _FONT = ImageFont.load_default_imagefont()
 LETTER_GAP = 1
 SPACE_WIDTH = 3
+STACKED_ROTATIONS = (90, 270)
+# Pillow's transposes turn counterclockwise, undoing the panel's clockwise turn.
+_TO_PANEL = {
+    90: Image.Transpose.ROTATE_90,
+    180: Image.Transpose.ROTATE_180,
+    270: Image.Transpose.ROTATE_270,
+}
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,55 @@ def _layout_mask(lines: list[str], width: int, height: int) -> Image.Image:
     return mask
 
 
+def _stacked_glyphs(text: str) -> list[Image.Image]:
+    """One glyph per character, cropped to the rows any character inks so
+    mixed case stays aligned. A space is a blank slot SPACE_WIDTH rows tall."""
+    line_height = _FONT.getbbox("Ag")[3]
+    glyphs = [_glyph(char, line_height) for char in text]
+    boxes = [g.getbbox() for g in glyphs]
+    inked = [box for box in boxes if box is not None]
+    if not inked:
+        return [Image.new("1", (1, SPACE_WIDTH)) for _ in glyphs]
+    top, bottom = min(box[1] for box in inked), max(box[3] for box in inked)
+    return [
+        g.crop((0, top, g.width, bottom)) if box else Image.new("1", (1, SPACE_WIDTH))
+        for g, box in zip(glyphs, boxes, strict=True)
+    ]
+
+
+def _stacked_fit(glyphs: list[Image.Image], width: int, height: int) -> tuple[int, int]:
+    """Largest whole factor, then the widest gap (LETTER_GAP scaled, else 1),
+    at which the stack fits; (1, 1) when nothing fits."""
+    widest = max(g.width for g in glyphs)
+    total = sum(g.height for g in glyphs)
+    for factor in range(max(1, width // widest), 0, -1):
+        for gap in (LETTER_GAP * factor, 1):
+            if widest * factor <= width and total * factor + gap * (len(glyphs) - 1) <= height:
+                return factor, gap
+    return 1, 1
+
+
+def _stacked_mask(text: str, width: int, height: int) -> Image.Image:
+    """Stack the letters of text top to bottom, each upright, centred, clipped."""
+    glyphs = _stacked_glyphs(text)
+    factor, gap = _stacked_fit(glyphs, width, height)
+    scaled = [
+        g.resize((g.width * factor, g.height * factor), Image.Resampling.NEAREST) for g in glyphs
+    ]
+    mask = Image.new("1", (width, height))
+    y = (height - sum(g.height for g in scaled) - gap * (len(scaled) - 1)) // 2
+    for glyph in scaled:
+        mask.paste(glyph, ((width - glyph.width) // 2, y))
+        y += glyph.height + gap
+    return mask
+
+
+def _to_panel(image: Image.Image, rotation: int) -> Image.Image:
+    """Turn an image drawn for the viewer into the panel's own frame."""
+    transpose = _TO_PANEL.get(rotation)
+    return image if transpose is None else image.transpose(transpose)
+
+
 def _colorize(mask: Image.Image, color: RGB) -> Image.Image:
     image = Image.new("RGB", mask.size, (0, 0, 0))
     image.paste(color, mask=mask)
@@ -97,10 +153,17 @@ def _lines(status: Status, display: DisplayConfig, height: int) -> tuple[list[st
 def render_status(status: Status, display: DisplayConfig, width: int, height: int) -> RenderedImage:
     """Render status as a static PNG for a width x height panel.
 
-    Text is enlarged to fill the panel where it fits; text wider than the
-    panel is clipped, never an error.
+    width and height are the size the panel reports. The text is laid out for
+    the viewer, then turned by display.rotation (degrees the panel is turned
+    clockwise). At 90 and 270 the letters are stacked top to bottom with no
+    end-time line. Text is enlarged to fill the space where it fits; text
+    that does not fit is clipped, never an error.
     """
     lines, color = _lines(status, display, height)
+    if display.rotation in STACKED_ROTATIONS:
+        mask = _stacked_mask(lines[0], height, width)
+    else:
+        mask = _layout_mask(lines, width, height)
     out = io.BytesIO()
-    _colorize(_layout_mask(lines, width, height), color).save(out, format="PNG")
+    _to_panel(_colorize(mask, color), display.rotation).save(out, format="PNG")
     return RenderedImage(out.getvalue(), ".png")
