@@ -39,11 +39,16 @@ class RenderedImage:
     extension: str  # file suffix pypixelcolor uses to detect the format, e.g. ".png"
 
 
+def format_clock(instant: datetime, tz: ZoneInfo, time_format: str) -> str:
+    """Format a local time, e.g. "8:00" (12h) or "20:00" (24h)."""
+    local = instant.astimezone(tz)
+    hour = local.hour if time_format == "24h" else (local.hour % 12 or 12)
+    return f"{hour}:{local.minute:02d}"
+
+
 def format_until(until: datetime, tz: ZoneInfo, time_format: str) -> str:
     """Format the end of a busy run, e.g. "til 8:00" (12h) or "til 20:00" (24h)."""
-    local = until.astimezone(tz)
-    hour = local.hour if time_format == "24h" else (local.hour % 12 or 12)
-    return f"til {hour}:{local.minute:02d}"
+    return f"til {format_clock(until, tz, time_format)}"
 
 
 def _glyph(char: str, line_height: int) -> Image.Image:
