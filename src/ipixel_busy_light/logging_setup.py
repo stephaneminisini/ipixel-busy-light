@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-ALLOWED_FIELDS = ("kind", "until", "error", "error_type", "provider")
+ALLOWED_FIELDS = ("kind", "until", "error", "error_type", "provider", "reason")
 LOG_FILE_MAX_BYTES = 1_000_000
 LOG_FILE_BACKUPS = 3
 

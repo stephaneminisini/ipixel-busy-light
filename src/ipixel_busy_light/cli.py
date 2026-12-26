@@ -10,6 +10,7 @@ import signal
 import sys
 from collections.abc import Callable
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from bleak.exc import BleakError
@@ -17,6 +18,7 @@ from dotenv import load_dotenv
 
 from .config import Config, ConfigError, load_config
 from .logging_setup import configure_logging
+from .override import OVERRIDE_FILE, PANEL_FILE
 from .panel import IPixelPanel
 from .providers import CalendarProvider, ProviderError
 from .scan import find_panels
@@ -81,7 +83,12 @@ def _install_stop_handlers(
 
 async def _run(cfg: Config) -> int:
     service = StatusService(
-        cfg, make_provider(cfg), IPixelPanel(cfg.panel_address, cfg.panel_brightness), _now
+        cfg,
+        make_provider(cfg),
+        IPixelPanel(cfg.panel_address, cfg.panel_brightness),
+        _now,
+        override_path=Path.cwd() / OVERRIDE_FILE,
+        panel_file=Path.cwd() / PANEL_FILE,
     )
     stop = asyncio.Event()
     _install_stop_handlers(asyncio.get_running_loop(), stop)
