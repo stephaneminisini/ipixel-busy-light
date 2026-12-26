@@ -5,10 +5,20 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageSequence
 
 from ipixel_busy_light.config import DisplayConfig
-from ipixel_busy_light.render import _to_panel, format_until, render_status
+from ipixel_busy_light.render import (
+    MAX_ANIMATION_BYTES,
+    MessageTooLong,
+    RenderedImage,
+    _text_mask,
+    _to_panel,
+    format_until,
+    message_fits,
+    render_message,
+    render_status,
+)
 from ipixel_busy_light.status import Status, StatusKind
 
 LA = ZoneInfo("America/Los_Angeles")
@@ -234,3 +244,95 @@ def test_stacked_long_text_is_clipped_not_raised() -> None:
     cfg = display(rotation=270, free_text="IN A MEETING")
     image = render_status(status_of(StatusKind.FREE), cfg, 64, 16)
     assert Image.open(io.BytesIO(image.data)).size == (64, 16)
+
+
+ORANGE = (255, 136, 0)
+LONG = "Hello there friend"
+
+
+def frames(image: RenderedImage) -> list[Image.Image]:
+    gif = Image.open(io.BytesIO(image.data))
+    return [frame.convert("RGB") for frame in ImageSequence.Iterator(gif)]
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_short_message_is_a_still_png_in_its_colour(rotation: int) -> None:
+    image = render_message("Hi", ORANGE, display(rotation=rotation), 64, 16)
+    assert image.extension == ".png"
+    img = Image.open(io.BytesIO(image.data))
+    assert img.size == (64, 16)
+    assert colours(img) == {(0, 0, 0), ORANGE}
+
+
+def test_still_message_is_enlarged_and_centred() -> None:
+    left, top, right, bottom = ink_box(render_message("Hi", ORANGE, display(), 64, 16).data)
+    assert bottom - top >= 12
+    assert abs(left - (64 - right)) <= 1
+
+
+def test_long_message_scrolls_as_looping_gif() -> None:
+    image = render_message(LONG, ORANGE, display(), 64, 16)
+    assert image.extension == ".gif"
+    gif = Image.open(io.BytesIO(image.data))
+    assert gif.size == (64, 16)
+    assert gif.info["duration"] == 130
+    assert gif.info["loop"] == 0
+    assert len(frames(image)) == (_text_mask(LONG).width + 64 + 1) // 2
+
+
+def test_scroll_enters_right_moves_two_pixels_left_and_leaves() -> None:
+    shown = frames(render_message(LONG, ORANGE, display(), 64, 16))
+    assert shown[0].getbbox() is None
+    entering = [frame.getbbox() for frame in shown[1:4]]
+    assert [box[0] for box in entering if box] == [62, 60, 58]
+    assert shown[10].crop((2, 0, 64, 16)).tobytes() == shown[11].crop((0, 0, 62, 16)).tobytes()
+    last = shown[-1].getbbox()
+    assert last is None or last[2] <= 2
+
+
+def test_scroll_frames_turned_for_rotation_180() -> None:
+    upright = frames(render_message(LONG, RED, display(), 64, 16))
+    turned = frames(render_message(LONG, RED, display(rotation=180), 64, 16))
+    assert len(upright) == len(turned)
+    for before, after in zip(upright, turned, strict=True):
+        assert after.tobytes() == before.transpose(Image.Transpose.ROTATE_180).tobytes()
+
+
+@pytest.mark.parametrize("rotation", [90, 270])
+def test_stacked_mount_scrolls_upward(rotation: int) -> None:
+    image = render_message("Hello there", RED, display(rotation=rotation), 64, 16)
+    assert image.extension == ".gif"
+    undo = UNDO[rotation]
+    assert undo is not None
+    shown = [frame.transpose(undo) for frame in frames(image)]
+    assert shown[0].size == (16, 64)
+    assert shown[0].getbbox() is None
+    entering = shown[1].getbbox()
+    assert entering is not None and entering[1] >= 62  # from the bottom edge
+    assert shown[20].crop((0, 2, 16, 64)).tobytes() == shown[21].crop((0, 0, 16, 62)).tobytes()
+
+
+def test_message_fits_rules() -> None:
+    assert message_fits("Back at 2", display(), 64, 16)
+    assert not message_fits("Back at 2 - in the garden", display(), 64, 16)
+    assert message_fits("Lunch", display(rotation=90), 64, 16)
+    assert not message_fits("Back at 12", display(rotation=90), 64, 16)
+
+
+def test_still_or_scroll_switches_exactly_at_the_panel_width() -> None:
+    width = _text_mask("Hi there").width
+    assert render_message("Hi there", RED, display(), width, 16).extension == ".png"
+    assert render_message("Hi there", RED, display(), width - 1, 16).extension == ".gif"
+
+
+def test_scrolling_message_of_28_characters_is_accepted() -> None:
+    text = "Back at 2 - in the garden, k"
+    assert len(render_message(text, GREEN, display(), 64, 16).data) <= MAX_ANIMATION_BYTES
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_message_over_the_size_limit_is_refused(rotation: int) -> None:
+    with pytest.raises(MessageTooLong):
+        render_message(
+            "Back at 2 - in the garden, knock loudly", GREEN, display(rotation=rotation), 64, 16
+        )
