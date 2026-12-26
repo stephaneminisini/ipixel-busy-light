@@ -48,11 +48,14 @@
 def test_next_change_during_hours_is_end_of_day_window():
     assert HOURS.next_change(at(2026, 12, 23, 10, 0), NY) == at(2026, 12, 23, 17, 0)
 
+
 def test_next_change_before_hours_is_start():
     assert HOURS.next_change(at(2026, 12, 23, 6, 0), NY) == at(2026, 12, 23, 8, 0)
 
+
 def test_next_change_friday_night_is_monday_start():
     assert HOURS.next_change(at(2026, 12, 25, 23, 0), NY) == at(2026, 12, 28, 8, 0)
+
 
 def test_next_change_across_dst_uses_local_wall_time():
     # Sat 2027-03-13 (DST starts Sun 03-14 in New York); next start is Mon 08:00 EDT.
@@ -60,8 +63,12 @@ def test_next_change_across_dst_uses_local_wall_time():
     assert result == datetime(2027, 3, 15, 8, 0, tzinfo=NY)
     assert result.utcoffset() == timedelta(hours=-4)
 
+
 def test_next_change_always_on_is_none():
-    assert ActiveHours(0, 1440, frozenset(range(7))).next_change(at(2026, 12, 23, 10, 0), NY) is None
+    assert (
+        ActiveHours(0, 1440, frozenset(range(7))).next_change(at(2026, 12, 23, 10, 0), NY) is None
+    )
+
 
 def test_next_change_all_day_on_weekdays_flips_at_saturday_midnight():
     hours = ActiveHours(0, 1440, MON_FRI)
@@ -98,68 +105,110 @@ def test_next_change_all_day_on_weekdays_flips_at_saturday_midnight():
 
 ```python
 NY = ZoneInfo("America/New_York")
-NOW = datetime(2026, 12, 23, 10, 0, tzinfo=NY)   # Wednesday
+NOW = datetime(2026, 12, 23, 10, 0, tzinfo=NY)  # Wednesday
 OFFICE = ActiveHours(480, 1020, frozenset(range(5)))
 
+
 @pytest.mark.parametrize("value,minutes", [("30m", 30), ("2h", 120), ("1h30m", 90), ("90m", 90)])
-def test_parse_duration(value, minutes): assert parse_duration(value) == timedelta(minutes=minutes)
+def test_parse_duration(value, minutes):
+    assert parse_duration(value) == timedelta(minutes=minutes)
+
 
 @pytest.mark.parametrize("value", ["0m", "5x", "", "h", "1.5h", "-5m", "30"])
 def test_parse_duration_invalid(value):
-    with pytest.raises(ValueError): parse_duration(value)
+    with pytest.raises(ValueError):
+        parse_duration(value)
 
-def test_parse_until_today(): assert parse_until("14:00", NOW, NY) == datetime(2026, 12, 23, 14, 0, tzinfo=NY)
+
+def test_parse_until_today():
+    assert parse_until("14:00", NOW, NY) == datetime(2026, 12, 23, 14, 0, tzinfo=NY)
+
 
 @pytest.mark.parametrize("value", ["09:00", "10:00", "25:00", "2pm", "14", "14:60"])
 def test_parse_until_invalid_or_past(value):
-    with pytest.raises(ValueError): parse_until(value, NOW, NY)
+    with pytest.raises(ValueError):
+        parse_until(value, NOW, NY)
 
-@pytest.mark.parametrize("value,rgb", [("#FF8800", (255, 136, 0)), ("ff8800", (255, 136, 0)),
-                                       ("Red", (255, 0, 0)), ("purple", COLOR_NAMES["purple"])])
-def test_parse_color(value, rgb): assert parse_color(value) == rgb
+
+@pytest.mark.parametrize(
+    "value,rgb",
+    [
+        ("#FF8800", (255, 136, 0)),
+        ("ff8800", (255, 136, 0)),
+        ("Red", (255, 0, 0)),
+        ("purple", COLOR_NAMES["purple"]),
+    ],
+)
+def test_parse_color(value, rgb):
+    assert parse_color(value) == rgb
+
 
 @pytest.mark.parametrize("value", ["#FF88", "mauve", "", "#GG0000"])
 def test_parse_color_invalid(value):
-    with pytest.raises(ValueError): parse_color(value)
+    with pytest.raises(ValueError):
+        parse_color(value)
+
 
 def test_color_names_cover_the_documented_set():
-    assert set(COLOR_NAMES) == {"red", "green", "blue", "yellow", "orange", "purple", "pink", "cyan", "white"}
+    assert set(COLOR_NAMES) == {
+        "red",
+        "green",
+        "blue",
+        "yellow",
+        "orange",
+        "purple",
+        "pink",
+        "cyan",
+        "white",
+    }
+
 
 def test_expires_is_end_of_hours_without_typed_end():
     assert compute_expires(NOW, None, OFFICE, NY) == datetime(2026, 12, 23, 17, 0, tzinfo=NY)
+
 
 def test_expires_is_typed_end_when_earlier():
     typed = datetime(2026, 12, 23, 14, 0, tzinfo=NY)
     assert compute_expires(NOW, typed, OFFICE, NY) == typed
 
+
 def test_expires_is_end_of_hours_when_typed_end_is_later():
     typed = datetime(2026, 12, 23, 19, 0, tzinfo=NY)
     assert compute_expires(NOW, typed, OFFICE, NY) == datetime(2026, 12, 23, 17, 0, tzinfo=NY)
 
+
 def test_expires_none_when_always_on_and_no_typed_end():
     assert compute_expires(NOW, None, ActiveHours(0, 1440, frozenset(range(7))), NY) is None
+
 
 def test_round_trip(tmp_path):
     ov = Override("message", "Back at 2", (255, 136, 0), NOW + timedelta(hours=4), None, NOW)
     write_override(tmp_path / OVERRIDE_FILE, ov)
     assert read_override(tmp_path / OVERRIDE_FILE) == ov
-    assert [p.name for p in tmp_path.iterdir()] == [OVERRIDE_FILE]   # no temp file left
+    assert [p.name for p in tmp_path.iterdir()] == [OVERRIDE_FILE]  # no temp file left
 
-def test_read_missing_is_none(tmp_path): assert read_override(tmp_path / OVERRIDE_FILE) is None
+
+def test_read_missing_is_none(tmp_path):
+    assert read_override(tmp_path / OVERRIDE_FILE) is None
+
 
 @pytest.mark.parametrize("content", ["", "{", "[]", '{"kind": "dance"}', '{"kind": "busy"}'])
 def test_read_malformed_raises(tmp_path, content):
     (tmp_path / OVERRIDE_FILE).write_text(content)
-    with pytest.raises(OverrideFileError): read_override(tmp_path / OVERRIDE_FILE)
+    with pytest.raises(OverrideFileError):
+        read_override(tmp_path / OVERRIDE_FILE)
+
 
 def test_clear(tmp_path):
     write_override(tmp_path / OVERRIDE_FILE, Override("busy", "", (255, 0, 0), None, None, NOW))
     assert clear_override(tmp_path / OVERRIDE_FILE) is True
     assert clear_override(tmp_path / OVERRIDE_FILE) is False
 
+
 def test_is_expired():
     ov = Override("busy", "", (255, 0, 0), NOW, None, NOW - timedelta(hours=1))
     assert ov.is_expired(NOW) and not ov.is_expired(NOW - timedelta(seconds=1))
+
 
 def test_panel_size_round_trip_and_missing(tmp_path):
     assert read_panel_size(tmp_path / PANEL_FILE) is None
@@ -217,12 +266,17 @@ def test_message_color_loaded():
 - [ ] **Step 1: Failing tests** in `tests/test_render.py` (use `dataclasses.replace(display, rotation=...)` on the fixture's display):
 
 ```python
-def frames(img): return [f.copy() for f in ImageSequence.Iterator(Image.open(io.BytesIO(img.data)))]
+def frames(img):
+    return [f.copy() for f in ImageSequence.Iterator(Image.open(io.BytesIO(img.data)))]
+
 
 def test_short_message_is_still_png(cfg):
     img = render_message("Hi", (255, 136, 0), cfg.display, 64, 16)
     assert img.extension == ".png"
-    assert (255, 136, 0) in {c for _, c in Image.open(io.BytesIO(img.data)).convert("RGB").getcolors()}
+    assert (255, 136, 0) in {
+        c for _, c in Image.open(io.BytesIO(img.data)).convert("RGB").getcolors()
+    }
+
 
 def test_long_message_scrolls_as_gif(cfg):
     img = render_message("Hello there friend", (255, 136, 0), cfg.display, 64, 16)
@@ -230,27 +284,35 @@ def test_long_message_scrolls_as_gif(cfg):
     fs = frames(img)
     assert fs[0].size == (64, 16)
     assert Image.open(io.BytesIO(img.data)).info["duration"] == 130
-    assert fs[0].convert("RGB").getbbox() is None          # starts off the right edge
+    assert fs[0].convert("RGB").getbbox() is None  # starts off the right edge
     assert len(fs) == (text_width("Hello there friend") + 64 + 1) // 2
+
 
 def test_scroll_frames_turned_for_rotation_180(cfg):
     upright = frames(render_message("Hello there friend", (255, 0, 0), cfg.display, 64, 16))
-    turned = frames(render_message("Hello there friend", (255, 0, 0),
-                                   replace(cfg.display, rotation=180), 64, 16))
+    turned = frames(
+        render_message(
+            "Hello there friend", (255, 0, 0), replace(cfg.display, rotation=180), 64, 16
+        )
+    )
     assert len(upright) == len(turned)
     assert list(turned[10].convert("RGB").getdata()) == list(
-        upright[10].convert("RGB").transpose(Image.Transpose.ROTATE_180).getdata())
+        upright[10].convert("RGB").transpose(Image.Transpose.ROTATE_180).getdata()
+    )
+
 
 def test_stacked_mount_scrolls_vertically(cfg):
     img = render_message("Hello there", (255, 0, 0), replace(cfg.display, rotation=90), 64, 16)
     assert img.extension == ".gif" and frames(img)[0].size == (64, 16)
 
+
 def test_message_fits_rules(cfg):
     assert message_fits("Back at 2", cfg.display, 64, 16)
     assert not message_fits("Back at 2 - in the garden", cfg.display, 64, 16)
 
+
 def test_about_28_characters_is_the_limit(cfg):
-    render_message("Back at 2 - in the garden, k", (0, 192, 0), cfg.display, 64, 16)   # no raise
+    render_message("Back at 2 - in the garden, k", (0, 192, 0), cfg.display, 64, 16)  # no raise
     with pytest.raises(MessageTooLong):
         render_message("Back at 2 - in the garden, knock loudly", (0, 192, 0), cfg.display, 64, 16)
 ```
@@ -288,56 +350,80 @@ def test_about_28_characters_is_the_limit(cfg):
 def msg(text="Back at 2", expires=None, shown_until=None):
     return Override("message", text, (255, 136, 0), expires, shown_until, NOW)
 
+
 async def test_override_wins_over_calendar(cfg, tmp_path):
     write_override(tmp_path / OVERRIDE_FILE, msg())
-    panel = FakePanel(); svc = service(cfg, FakeProvider([meeting(-5, 30)]), panel, tmp_path=tmp_path)
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider([meeting(-5, 30)]), panel, tmp_path=tmp_path)
     await svc.tick()
     assert panel.calls == ["show"] and panel.shown[-1].extension == ".png"
 
-async def test_same_override_not_resent(cfg, tmp_path): ...
+
+async def test_same_override_not_resent(cfg, tmp_path):
+    ...
     # write msg, tick, check_override, tick -> calls == ["show"]
 
-async def test_check_override_shows_new_override_without_waiting(cfg, tmp_path): ...
+
+async def test_check_override_shows_new_override_without_waiting(cfg, tmp_path):
+    ...
     # tick (calendar FREE shown), write msg, check_override -> calls == ["show", "show"]
+
 
 async def test_expired_override_resends_calendar_and_deletes_file(cfg, tmp_path):
     clock = Clock()
     write_override(tmp_path / OVERRIDE_FILE, msg(expires=NOW + timedelta(minutes=5)))
-    panel = FakePanel(); svc = service(cfg, FakeProvider([]), panel, clock, tmp_path=tmp_path)
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider([]), panel, clock, tmp_path=tmp_path)
     await svc.tick()
     clock.now = NOW + timedelta(minutes=5)
     await svc.check_override()
     assert panel.calls == ["show", "show"] and not (tmp_path / OVERRIDE_FILE).exists()
 
-async def test_cleared_override_resends_calendar(cfg, tmp_path): ...
+
+async def test_cleared_override_resends_calendar(cfg, tmp_path):
+    ...
     # write, tick, clear_override, check_override -> calls == ["show", "show"]
 
-async def test_override_outside_hours_shown_then_blank_on_expiry(cfg, tmp_path): ...
+
+async def test_override_outside_hours_shown_then_blank_on_expiry(cfg, tmp_path):
+    ...
     # office(cfg), clock at EVENING, override expiring EVENING+5m: tick -> ["show"];
     # clock +5m, check_override -> ["show", "blank"]
 
+
 async def test_malformed_override_ignored_and_logged_once(cfg, tmp_path, caplog):
     (tmp_path / OVERRIDE_FILE).write_text("{")
-    panel = FakePanel(); svc = service(cfg, FakeProvider([]), panel, tmp_path=tmp_path)
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider([]), panel, tmp_path=tmp_path)
     with caplog.at_level(logging.WARNING):
-        await svc.tick(); await svc.check_override(); await svc.check_override()
-    assert panel.calls == ["show"]                      # calendar status
+        await svc.tick()
+        await svc.check_override()
+        await svc.check_override()
+    assert panel.calls == ["show"]  # calendar status
     assert [r.getMessage() for r in caplog.records].count("override_invalid") == 1
 
-async def test_override_survives_restart(cfg, tmp_path): ...
+
+async def test_override_survives_restart(cfg, tmp_path):
+    ...
     # write msg; a fresh service's first tick shows it (shown[-1] is the message PNG, not FREE)
 
-async def test_resume_after_expiry_shows_calendar(cfg, tmp_path): ...
+
+async def test_resume_after_expiry_shows_calendar(cfg, tmp_path):
+    ...
     # write msg expiring NOW+5m, tick, on_suspend, clock NOW+1h, on_resume
     # -> last call "show" of calendar status, file deleted
 
-async def test_forced_busy_shows_typed_end_only(cfg, tmp_path, monkeypatch): ...
+
+async def test_forced_busy_shows_typed_end_only(cfg, tmp_path, monkeypatch):
+    ...
     # capture render_status args via monkeypatch on service.render_status:
     # Override("busy", "", BUSY, expires=NOW+7h, shown_until=None) -> Status(BUSY, None);
     # with shown_until=NOW+1h -> Status(BUSY, NOW+1h)
 
+
 async def test_panel_size_recorded_on_first_send(cfg, tmp_path):
-    panel = FakePanel(); svc = service(cfg, FakeProvider([]), panel, tmp_path=tmp_path)
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider([]), panel, tmp_path=tmp_path)
     await svc.tick()
     assert read_panel_size(tmp_path / PANEL_FILE) == (64, 16)
 ```
