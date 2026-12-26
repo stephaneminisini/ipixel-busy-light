@@ -5,6 +5,8 @@
 Turn an iPixel Color LED panel into a calendar-driven busy light: BUSY / FOCUS /
 FREE from Reclaim.ai or Google Calendar.
 
+![The panel cycling through FREE, BUSY til 10:30 and FOCUS](docs/media/demo.gif)
+
 | Status | Shown when |
 |---|---|
 | **BUSY** (with "til 3:30") | a timed meeting with other people that you have not declined is happening now |
