@@ -12,6 +12,7 @@ FREE from Reclaim.ai or Google Calendar.
 | **BUSY** (with "til 3:30") | a timed meeting with other people that you have not declined is happening now |
 | **FOCUS** | a focus-time block is happening now |
 | **FREE** | anything else |
+| *your message*, or BUSY | you set it by hand with a [command](#messages-and-overrides) |
 | *(blank)* | outside your active hours, or status unknown |
 
 The sign follows the scheduled times on your calendar, during the active hours
@@ -85,9 +86,9 @@ For the tested panel, whose cable is on the right in its normal position:
 | `180` | left | normal |
 | `270` | top | stacked |
 
-Upgrading from a version without `PANEL_ROTATION`: add it to `.env` (use `0`
-to keep the panel as it was) before restarting, or the service refuses to
-start.
+Upgrading from an older version: add `PANEL_ROTATION` (use `0` to keep the
+panel as it was) and `MESSAGE_COLOR` (e.g. `#FFFFFF`) to `.env` if they are
+missing before restarting, or the service refuses to start.
 
 ### Reclaim.ai
 
@@ -122,6 +123,57 @@ Focus time is Google's native Focus time event type, or any event whose title
 matches `GOOGLE_FOCUS_TITLE_PATTERN` (useful for focus blocks created by tools
 such as Reclaim).
 
+## Messages and overrides
+
+Show something other than the calendar status, from the project folder:
+
+```bash
+.venv/bin/ipixel-busy-light say "Back at 2"                        # until active hours end
+.venv/bin/ipixel-busy-light say "Lunch" --color orange --for 45m
+.venv/bin/ipixel-busy-light say "Recording - do not knock" --until 15:00
+.venv/bin/ipixel-busy-light busy --for 1h30m                       # BUSY whatever the calendar says
+.venv/bin/ipixel-busy-light clear                                  # back to the calendar
+```
+
+On Windows, use `.venv\Scripts\ipixel-busy-light`. The commands only leave a
+note for the running service, which updates the panel a few seconds later. A
+new message replaces the previous one.
+
+- **Length:** a message that fits is shown still; a longer one scrolls, up to
+  about 28 characters on a 64x16 panel (about 20 when it is mounted on its
+  side). Longer messages are refused.
+- **Characters:** Latin-1 only, so no emoji.
+- **Colour:** `--color` takes `#RRGGBB` (in quotes, because of the `#`) or
+  `red`, `green`, `blue`, `yellow`, `orange`, `purple`, `pink`, `cyan` or
+  `white`. Without it, `MESSAGE_COLOR` from `.env` is used.
+- **End:** `--for` takes `30m`, `2h` or `1h30m`; `--until` takes a 24-hour time
+  later today. Even without them, an override ends by itself when your active
+  hours next end, or next start if you set it outside them, so a forgotten
+  message is not there the next day. With always-on hours it stays until
+  `clear`.
+
+The service must have reached the panel at least once before you can use `say`,
+because it needs the panel's size.
+
+### Shortcut
+
+Linux: add this to `~/.bashrc` (change the path if you cloned somewhere else),
+then open a new terminal:
+
+```bash
+sign() { (cd ~/dev/ipixel-busy-light && .venv/bin/ipixel-busy-light "$@"); }
+```
+
+Windows: run `notepad $PROFILE`, add this with the path to your folder, then
+open a new PowerShell window:
+
+```powershell
+function sign { Push-Location "$HOME\ipixel-busy-light"; & .\.venv\Scripts\ipixel-busy-light.exe @args; Pop-Location }
+```
+
+Now `sign say "Back at 2"`, `sign busy --for 1h` and `sign clear` work from
+anywhere.
+
 ## Troubleshooting
 
 - **Panel does not update:** the panel accepts one Bluetooth connection at a
@@ -140,7 +192,9 @@ such as Reclaim).
   stored or logged. Attendees are reduced to "someone else is invited" and
   "I declined".
 - Logs (JSON lines: the systemd journal on Linux, `LOG_FILE` on Windows)
-  contain only the status, its end time, and error types.
+  contain only the status, its end time, and error types. The text of your own
+  messages is never logged; the current one is kept in `.override.json` in the
+  project folder until it ends.
 - `scripts/check-publishable.sh` checks the repository for personal data before
   you publish a fork.
 
