@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 MINUTES_PER_DAY = 24 * 60
@@ -32,6 +32,23 @@ class ActiveHours:
         local = now.astimezone(tz)
         minute = local.hour * 60 + local.minute
         return local.weekday() in self.days and self.start_minute <= minute < self.end_minute
+
+    def next_change(self, now: datetime, tz: ZoneInfo) -> datetime | None:
+        """Return the first instant after `now`, in `tz`, at which is_active flips.
+
+        None when it never flips (always on).
+        """
+        active = self.is_active(now, tz)
+        today = now.astimezone(tz).date()
+        for offset in range(9):  # a one-day-a-week window flips within 8 days
+            for minute in (self.start_minute, self.end_minute):
+                day = today + timedelta(days=offset + minute // MINUTES_PER_DAY)
+                clock = time(minute % MINUTES_PER_DAY // 60, minute % 60)
+                change = datetime.combine(day, clock, tzinfo=tz)
+                # timestamp(): same-zone comparison would ignore clock changes.
+                if change.timestamp() > now.timestamp() and self.is_active(change, tz) != active:
+                    return change
+        return None
 
 
 def _minute_of_day(text: str) -> int:
