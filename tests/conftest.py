@@ -18,6 +18,7 @@ def cfg() -> Config:
         busy_color=(255, 0, 0),
         focus_color=(128, 0, 255),
         free_color=(0, 192, 0),
+        message_color=(255, 255, 255),
         time_format="12h",
         timezone=ZoneInfo("America/New_York"),
         rotation=0,

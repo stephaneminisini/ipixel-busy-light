@@ -23,6 +23,7 @@ def display(**overrides: object) -> DisplayConfig:
         "busy_color": RED,
         "focus_color": PURPLE,
         "free_color": GREEN,
+        "message_color": (255, 255, 255),
         "time_format": "12h",
         "timezone": LA,
         "rotation": 0,
