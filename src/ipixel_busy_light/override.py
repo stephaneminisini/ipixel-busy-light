@@ -122,6 +122,11 @@ def compute_expires(
     return min(ends, key=datetime.timestamp, default=None)
 
 
+def is_drawable(text: str) -> bool:
+    """Return True if the panel font can draw text on one line: printable Latin-1."""
+    return text.isprintable() and all(char <= "\xff" for char in text)
+
+
 def _instant(value: object) -> datetime:
     if not isinstance(value, str):
         raise ValueError("not a time")
@@ -154,8 +159,8 @@ def parse_override(raw: bytes) -> Override:
         kind, text = data["kind"], data["text"]
         if kind not in (MESSAGE, BUSY) or not isinstance(text, str):
             raise ValueError("bad kind or text")
-        if kind == MESSAGE and not text:
-            raise ValueError("empty message")
+        if kind == MESSAGE and not (text and is_drawable(text)):
+            raise ValueError("empty or undrawable message")
         return Override(
             kind=kind,
             text=text,
@@ -164,7 +169,7 @@ def parse_override(raw: bytes) -> Override:
             shown_until=_optional_instant(data["shown_until"]),
             set_at=_instant(data["set_at"]),
         )
-    except (ValueError, KeyError, TypeError) as exc:
+    except (ValueError, KeyError, TypeError, RecursionError) as exc:
         raise OverrideFileError("not a valid override file") from exc
 
 

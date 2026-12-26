@@ -28,6 +28,7 @@ from .override import (
     OverrideFileError,
     clear_override,
     compute_expires,
+    is_drawable,
     parse_color,
     parse_duration,
     parse_until,
@@ -121,7 +122,7 @@ def _message(cfg: Config, args: argparse.Namespace) -> tuple[str, RGB]:
     text = args.text.strip()
     if not text:
         raise UsageError("the message is empty")
-    if not text.isprintable() or max(text) > "\xff":
+    if not is_drawable(text):
         raise UsageError("the message may only use Latin-1 characters, on one line")
     try:
         color = cfg.display.message_color if args.color is None else parse_color(args.color)

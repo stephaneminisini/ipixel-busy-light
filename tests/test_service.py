@@ -672,3 +672,108 @@ async def test_run_still_polls_the_calendar(cfg: Config, monkeypatch: pytest.Mon
     await wait_until(lambda: len(provider.windows) >= 3)
     stop.set()
     await asyncio.wait_for(task, 2)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"text": "Caf\u00e9 5 \u20ac"},
+        {"text": "two\nlines"},
+        {"kind": "busy", "text": "", "shown_until": "0001-01-01T00:00:00+00:00"},
+    ],
+)
+async def test_undrawable_override_falls_back_to_calendar(
+    cfg: Config, caplog: pytest.LogCaptureFixture, change: dict[str, str]
+) -> None:
+    write_override(OVERRIDE, message())
+    OVERRIDE.write_text(json.dumps(json.loads(OVERRIDE.read_text()) | change))
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider([]), panel)
+    with caplog.at_level(logging.WARNING):
+        await svc.tick()
+        await svc.tick()
+        await svc.check_override()
+    assert panel.calls == ["show"]
+    assert [r.getMessage() for r in caplog.records] == ["override_invalid"]
+
+
+async def test_check_override_never_raises(
+    cfg: Config, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(raw: bytes) -> Override:
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(service_module, "parse_override", broken)
+    write_override(OVERRIDE, message())
+    with caplog.at_level(logging.ERROR):
+        await service(cfg, FakeProvider([]), FakePanel()).check_override()
+    assert len(events_logged(caplog, "override_check_failed")) == 1
+
+
+async def test_calendar_is_still_polled_during_an_override(cfg: Config) -> None:
+    write_override(OVERRIDE, message())
+    panel, provider = FakePanel(), FakeProvider([])
+    svc = service(cfg, provider, panel)
+    await svc.tick()
+    await svc.tick()
+    assert len(provider.windows) == 2
+    assert panel.calls == ["show"]
+
+
+async def test_calendar_outage_does_not_blank_an_active_override(cfg: Config) -> None:
+    write_override(OVERRIDE, message())
+    panel = FakePanel()
+    svc = service(cfg, FakeProvider(ProviderError("down")), panel)
+    await svc.tick()
+    await svc.tick()
+    assert panel.calls == ["show"]
+
+
+async def test_override_and_clear_do_not_wait_for_a_slow_calendar(
+    cfg: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service_module, "OVERRIDE_CHECK_SECONDS", 0.01)
+    fast = dataclasses.replace(cfg, poll_interval_seconds=0.01)  # type: ignore[arg-type]
+    panel, provider, stop = FakePanel(), GatedProvider(), asyncio.Event()
+    task = asyncio.create_task(service(fast, provider, panel).run(stop))
+    await wait_until(lambda: provider.calls == 2)  # the second fetch hangs
+    write_override(OVERRIDE, message("Hello there friend"))
+    await wait_until(lambda: len(panel.shown) == 2)
+    assert panel.shown[-1].extension == ".gif"
+    clear_override(OVERRIDE)
+    await wait_until(lambda: len(panel.shown) == 3)
+    assert panel.shown[-1] == panel.shown[0]
+    assert provider.calls == 2
+    stop.set()
+    provider.gate.set()
+    await asyncio.wait_for(task, 2)
+
+
+class SlowPanel(FakePanel):
+    """A panel whose blank() waits, to overlap it with an override check."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.gate = asyncio.Event()
+
+    async def blank(self) -> None:
+        await self.gate.wait()
+        await super().blank()
+
+
+async def test_override_set_during_off_hours_blanking_is_blanked_when_it_ends(
+    cfg: Config,
+) -> None:
+    panel, clock = SlowPanel(), Clock()
+    clock.now = EVENING
+    svc = service(office(cfg), FakeProvider([]), panel, clock)
+    blanking = asyncio.create_task(svc.tick())
+    await asyncio.sleep(0)
+    write_override(OVERRIDE, message(expires=EVENING + timedelta(minutes=5)))
+    showing = asyncio.create_task(svc.check_override())
+    await asyncio.sleep(0)
+    panel.gate.set()
+    await asyncio.gather(blanking, showing)
+    clock.now = EVENING + timedelta(minutes=5)
+    await svc.check_override()
+    assert panel.calls == ["blank", "show", "blank"]

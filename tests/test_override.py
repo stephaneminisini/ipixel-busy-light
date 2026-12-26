@@ -137,6 +137,8 @@ def test_read_malformed_raises(tmp_path: Path, content: str) -> None:
         {"kind": "dance"},
         {"text": ""},
         {"text": 5},
+        {"text": "5 \u20ac"},
+        {"text": "two\nlines"},
         {"color": [1, 2]},
         {"color": [1, 2, 256]},
         {"color": "red"},
@@ -180,3 +182,9 @@ def test_panel_size_missing_or_malformed_is_none(tmp_path: Path, content: str | 
     if content is not None:
         (tmp_path / PANEL_FILE).write_text(content)
     assert read_panel_size(tmp_path / PANEL_FILE) is None
+
+
+def test_read_deeply_nested_raises_override_error(tmp_path: Path) -> None:
+    (tmp_path / OVERRIDE_FILE).write_text("[" * 200_000)
+    with pytest.raises(OverrideFileError):
+        read_override(tmp_path / OVERRIDE_FILE)
