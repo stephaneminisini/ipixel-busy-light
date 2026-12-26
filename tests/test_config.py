@@ -23,6 +23,7 @@ COMMON_VARS = [
     "BUSY_COLOR",
     "FOCUS_COLOR",
     "FREE_COLOR",
+    "MESSAGE_COLOR",
     "LOG_LEVEL",
     "ACTIVE_HOURS",
     "ACTIVE_DAYS",
@@ -46,6 +47,7 @@ def linux_env() -> dict[str, str]:
         "BUSY_COLOR": "#FF0000",
         "FOCUS_COLOR": "#8000FF",
         "FREE_COLOR": "#00C000",
+        "MESSAGE_COLOR": "#FFFFFF",
         "LOG_LEVEL": "INFO",
         "ACTIVE_HOURS": "08:00-17:00",
         "ACTIVE_DAYS": "Mon-Fri",
@@ -281,3 +283,7 @@ def test_rotation_rejects_near_misses(value: str) -> None:
     env = base_env()
     env["PANEL_ROTATION"] = value
     assert any("PANEL_ROTATION" in p for p in problems_of(env))
+
+
+def test_message_color_loaded() -> None:
+    assert load_config(linux_env(), platform="linux").display.message_color == (255, 255, 255)
