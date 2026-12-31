@@ -1,6 +1,8 @@
 # Local configuration and secrets
 .env
 .publish-denylist
+.override.json*
+.panel.json*
 *.token.json
 tokens/
 client_secret*.json

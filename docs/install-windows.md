@@ -102,6 +102,12 @@ Get-Process ipixel-busy-light-bg
 Get-Content "$env:LOCALAPPDATA\ipixel-busy-light\busy-light.log" -Tail 20 -Wait
 ```
 
+## 7. Show your own messages (optional)
+
+`say`, `busy` and `clear` put a message or BUSY on the panel by hand. See
+[Messages and overrides](../README.md#messages-and-overrides), including a
+PowerShell shortcut.
+
 ## Stop it
 
 ```powershell

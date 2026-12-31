@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -94,3 +94,43 @@ def test_uses_configured_timezone_for_day_and_time() -> None:
 
 def test_all_day_is_active_at_last_minute() -> None:
     assert ActiveHours(0, 1440, MON_FRI).is_active(at(2026, 12, 23, 23, 59), NY)
+
+
+ALWAYS = ActiveHours(0, 1440, frozenset(range(7)))
+
+
+def test_next_change_during_hours_is_end_of_day_window() -> None:
+    assert HOURS.next_change(at(2026, 12, 23, 10, 0), NY) == at(2026, 12, 23, 17, 0)
+
+
+def test_next_change_before_hours_is_start() -> None:
+    assert HOURS.next_change(at(2026, 12, 23, 6, 0), NY) == at(2026, 12, 23, 8, 0)
+
+
+def test_next_change_friday_night_is_monday_start() -> None:
+    assert HOURS.next_change(at(2026, 12, 25, 23, 0), NY) == at(2026, 12, 28, 8, 0)
+
+
+def test_next_change_across_dst_uses_local_wall_time() -> None:
+    # Sat 2027-03-13; DST starts Sun 03-14 in New York, so Monday 08:00 is EDT.
+    result = HOURS.next_change(at(2027, 3, 13, 12, 0), NY)
+    assert result == at(2027, 3, 15, 8, 0)
+    assert result.utcoffset() == timedelta(hours=-4)
+
+
+def test_next_change_accepts_utc_now() -> None:
+    assert HOURS.next_change(at(2026, 12, 23, 15, 0, timezone.utc), NY) == at(2026, 12, 23, 17, 0)
+
+
+def test_next_change_always_on_is_none() -> None:
+    assert ALWAYS.next_change(at(2026, 12, 23, 10, 0), NY) is None
+
+
+def test_next_change_all_day_on_weekdays_flips_at_saturday_midnight() -> None:
+    hours = ActiveHours(0, 1440, MON_FRI)
+    assert hours.next_change(at(2026, 12, 25, 10, 0), NY) == at(2026, 12, 26, 0, 0)
+
+
+def test_next_change_single_day_a_week_later() -> None:
+    hours = ActiveHours(480, 1020, frozenset({2}))  # Wednesdays only
+    assert hours.next_change(at(2026, 12, 23, 18, 0), NY) == at(2026, 12, 30, 8, 0)

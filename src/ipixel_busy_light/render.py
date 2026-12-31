@@ -1,8 +1,9 @@
-"""Render a Status into an image sized for the panel."""
+"""Render a Status or a custom message into an image sized for the panel."""
 
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -16,6 +17,10 @@ _FONT = ImageFont.load_default_imagefont()
 LETTER_GAP = 1
 SPACE_WIDTH = 3
 STACKED_ROTATIONS = (90, 270)
+SCROLL_STEP_PX = 2
+SCROLL_FRAME_MS = 130
+# Measured on a 64x16 panel: 15.7 KB animations play, 17.8 KB ones freeze.
+MAX_ANIMATION_BYTES = 16_000
 # Pillow's transposes turn counterclockwise, undoing the panel's clockwise turn.
 _TO_PANEL = {
     90: Image.Transpose.ROTATE_90,
@@ -24,17 +29,26 @@ _TO_PANEL = {
 }
 
 
+class MessageTooLong(Exception):
+    """Raised when a scrolling message is too big an animation for the panel."""
+
+
 @dataclass(frozen=True)
 class RenderedImage:
     data: bytes
     extension: str  # file suffix pypixelcolor uses to detect the format, e.g. ".png"
 
 
+def format_clock(instant: datetime, tz: ZoneInfo, time_format: str) -> str:
+    """Format a local time, e.g. "8:00" (12h) or "20:00" (24h)."""
+    local = instant.astimezone(tz)
+    hour = local.hour if time_format == "24h" else (local.hour % 12 or 12)
+    return f"{hour}:{local.minute:02d}"
+
+
 def format_until(until: datetime, tz: ZoneInfo, time_format: str) -> str:
     """Format the end of a busy run, e.g. "til 8:00" (12h) or "til 20:00" (24h)."""
-    local = until.astimezone(tz)
-    hour = local.hour if time_format == "24h" else (local.hour % 12 or 12)
-    return f"til {hour}:{local.minute:02d}"
+    return f"til {format_clock(until, tz, time_format)}"
 
 
 def _glyph(char: str, line_height: int) -> Image.Image:
@@ -160,6 +174,12 @@ def render_status(status: Status, display: DisplayConfig, width: int, height: in
     that does not fit is clipped, never an error.
     """
     lines, color = _lines(status, display, height)
+    return _render_still(lines, color, display, width, height)
+
+
+def _render_still(
+    lines: list[str], color: RGB, display: DisplayConfig, width: int, height: int
+) -> RenderedImage:
     if display.rotation in STACKED_ROTATIONS:
         mask = _stacked_mask(lines[0], height, width)
     else:
@@ -167,3 +187,72 @@ def render_status(status: Status, display: DisplayConfig, width: int, height: in
     out = io.BytesIO()
     _to_panel(_colorize(mask, color), display.rotation).save(out, format="PNG")
     return RenderedImage(out.getvalue(), ".png")
+
+
+def _stacked_length(text: str) -> int:
+    """Height of the letters stacked at normal size."""
+    glyphs = _stacked_glyphs(text)
+    return sum(g.height for g in glyphs) + LETTER_GAP * (len(glyphs) - 1)
+
+
+def message_fits(text: str, display: DisplayConfig, width: int, height: int) -> bool:
+    """Return True if text fits, at normal size, along the way it reads on the panel."""
+    if display.rotation in STACKED_ROTATIONS:
+        return _stacked_length(text) <= width
+    return _text_mask(text).width <= width
+
+
+def _scroll_masks(
+    text: str, display: DisplayConfig, width: int, height: int
+) -> Iterator[Image.Image]:
+    """Yield each step, as the viewer sees it, of text crossing the panel: right to
+    left, or bottom to top when stacked. It starts just off the edge it enters from."""
+    if display.rotation in STACKED_ROTATIONS:
+        view = (height, width)
+        length = _stacked_length(text)
+        ink = _stacked_mask(text, view[0], length)
+        start, step = (0, view[1]), (0, SCROLL_STEP_PX)
+        travel = length + view[1]
+    else:
+        view = (width, height)
+        ink = _text_mask(text)
+        start, step = (width, (height - ink.height) // 2), (SCROLL_STEP_PX, 0)
+        travel = ink.width + width
+    for index in range(-(-travel // SCROLL_STEP_PX)):
+        mask = Image.new("1", view)
+        mask.paste(ink, (start[0] - index * step[0], start[1] - index * step[1]))
+        yield mask
+
+
+def render_message(
+    text: str, color: RGB, display: DisplayConfig, width: int, height: int
+) -> RenderedImage:
+    """Render a custom message for a width x height panel.
+
+    A message that fits is a still PNG, enlarged and centred like a status; a
+    longer one is a GIF that scrolls in a loop. Both are turned by
+    display.rotation, as in render_status.
+
+    Raises:
+        MessageTooLong: If the animation is bigger than the panel can play.
+    """
+    if message_fits(text, display, width, height):
+        return _render_still([text], color, display, width, height)
+    frames = [
+        _to_panel(_colorize(mask, color), display.rotation).convert(
+            "P", palette=Image.Palette.ADAPTIVE, colors=4
+        )
+        for mask in _scroll_masks(text, display, width, height)
+    ]
+    out = io.BytesIO()
+    frames[0].save(
+        out,
+        format="GIF",
+        save_all=True,
+        append_images=frames[1:],
+        duration=SCROLL_FRAME_MS,
+        loop=0,
+    )
+    if out.tell() > MAX_ANIMATION_BYTES:
+        raise MessageTooLong(f"{out.tell()} bytes, limit {MAX_ANIMATION_BYTES}")
+    return RenderedImage(out.getvalue(), ".gif")

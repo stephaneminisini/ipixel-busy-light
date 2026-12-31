@@ -66,6 +66,12 @@ printf '[Login]\nInhibitDelayMaxSec=15\n' | sudo tee /etc/systemd/logind.conf.d/
 sudo systemctl restart systemd-logind   # or reboot; restarting logind may end your desktop session
 ```
 
+## 6. Show your own messages (optional)
+
+`say`, `busy` and `clear` put a message or BUSY on the panel by hand. See
+[Messages and overrides](../README.md#messages-and-overrides), including a
+shell shortcut.
+
 ## Update
 
 ```bash

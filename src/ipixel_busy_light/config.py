@@ -51,6 +51,7 @@ class DisplayConfig:
     busy_color: RGB
     focus_color: RGB
     free_color: RGB
+    message_color: RGB
     time_format: str  # "12h" | "24h"
     timezone: ZoneInfo
     rotation: int  # degrees the panel is turned clockwise: 0 | 90 | 180 | 270
@@ -264,7 +265,7 @@ def load_config(env: Mapping[str, str], platform: str = sys.platform) -> Config:
     ]
     colors = [
         r.parse(name, _color, "a #RRGGBB colour")
-        for name in ("BUSY_COLOR", "FOCUS_COLOR", "FREE_COLOR")
+        for name in ("BUSY_COLOR", "FOCUS_COLOR", "FREE_COLOR", "MESSAGE_COLOR")
     ]
     log_level = r.parse("LOG_LEVEL", _choice(LOG_LEVELS), "DEBUG, INFO, WARNING or ERROR")
     hours = r.parse(
@@ -287,6 +288,7 @@ def load_config(env: Mapping[str, str], platform: str = sys.platform) -> Config:
         busy_color=colors[0],  # type: ignore[arg-type]
         focus_color=colors[1],  # type: ignore[arg-type]
         free_color=colors[2],  # type: ignore[arg-type]
+        message_color=colors[3],  # type: ignore[arg-type]
         time_format=time_format,  # type: ignore[arg-type]
         timezone=timezone,  # type: ignore[arg-type]
         rotation=rotation,  # type: ignore[arg-type]
